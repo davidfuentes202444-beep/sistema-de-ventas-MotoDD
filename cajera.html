@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cajera - POS</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <div id="login-root"></div>
@@ -94,16 +94,16 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
   <script>
-    let pedidoActual = null;
+    let pedidoActualId = null;
     let pagos = [];
     let tasaEditando = false;
 
     function actualizarTasa() {
-      const val = Number(document.getElementById('input-tasa').value);
-      if (!val || val <= 0) return alert('Tasa inválida.');
-      const state = loadState();
+      const val = parseNum(document.getElementById('input-tasa').value, 0);
+      if (val <= 0) return alert('Tasa inválida.');
+      const state = normalizeState(loadState());
       state.tasa = val;
       saveState(state);
       tasaEditando = false;
@@ -113,47 +113,57 @@
     function cargarCola() {
       const state = loadState();
       document.getElementById('tabla-cola').innerHTML = state.cola.length
-        ? state.cola.map((p, idx) => `
+        ? state.cola.map((p) => `
           <tr>
-            <td>${p.id}</td>
-            <td>${p.vendedor}</td>
-            <td>${p.cliente.nombre} (${p.cliente.cedula})</td>
+            <td>${escapeHtml(p.id)}</td>
+            <td>${escapeHtml(p.vendedor)}</td>
+            <td>${escapeHtml(p.cliente?.nombre || '')} (${escapeHtml(p.cliente?.cedula || '')})</td>
             <td class="text-right">${fmt(p.totalUsd)}</td>
-            <td><button class="sm" onclick="seleccionarPedido(${idx})">Cobrar</button></td>
+            <td><button class="sm" onclick="seleccionarPedido('${escapeHtml(p.id)}')">Cobrar</button></td>
           </tr>`).join('')
         : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No hay pedidos pendientes.</td></tr>';
     }
 
-    function seleccionarPedido(idx) {
+    function seleccionarPedido(id) {
       const state = loadState();
-      pedidoActual = { ...state.cola[idx], _idx: idx };
+      const pedido = state.cola.find(p => p.id === id);
+      if (!pedido) return;
+      pedidoActualId = pedido.id;
       pagos = [];
       document.getElementById('panel-cobro').style.display = 'block';
-      document.getElementById('cobro-id').textContent = pedidoActual.id;
-      document.getElementById('cobro-info').textContent = `Vendedor: ${pedidoActual.vendedor} | Cliente: ${pedidoActual.cliente.nombre} (${pedidoActual.cliente.cedula})`;
-      document.getElementById('cobro-usd').textContent = fmt(pedidoActual.totalUsd);
-      document.getElementById('cobro-bs').textContent = fmt(pedidoActual.totalUsd * state.tasa);
+      document.getElementById('cobro-id').textContent = pedido.id;
+      document.getElementById('cobro-info').textContent = `Vendedor: ${pedido.vendedor} | Cliente: ${pedido.cliente?.nombre || ''} (${pedido.cliente?.cedula || ''})`;
+      document.getElementById('cobro-usd').textContent = fmt(pedido.totalUsd);
+      document.getElementById('cobro-bs').textContent = fmt(pedido.totalUsd * state.tasa);
       document.getElementById('lista-pagos').innerHTML = '';
     }
 
     function agregarPago() {
       const metodo = document.getElementById('pago-metodo').value;
-      const monto = Number(document.getElementById('pago-monto').value);
-      if (!monto || monto <= 0) return;
+      const monto = parseNum(document.getElementById('pago-monto').value, 0);
+      if (monto <= 0) return;
       pagos.push({ metodo, monto });
       document.getElementById('pago-monto').value = '';
-      document.getElementById('lista-pagos').innerHTML = pagos.map(p => `<li>${p.metodo}: ${fmt(p.monto)}</li>`).join('');
+      document.getElementById('lista-pagos').innerHTML = pagos.map(p => `<li>${escapeHtml(p.metodo)}: ${fmt(p.monto)}</li>`).join('');
     }
 
     function confirmarCobro() {
-      if (!pedidoActual) return;
+      if (!pedidoActualId) return;
       if (!pagos.length) return alert('Agrega al menos un método de pago.');
-      const state = loadState();
-      const num = String(state.correlativo++).padStart(5, '0');
+      const state = normalizeState(loadState());
+      const idx = state.cola.findIndex(p => p.id === pedidoActualId);
+      if (idx < 0) return alert('El pedido ya no está en la cola.');
+      const pedidoActual = state.cola[idx];
 
-      pedidoActual.items.forEach(item => {
+      const sumaPagos = pagos.reduce((s, p) => s + p.monto, 0);
+      if (sumaPagos + 0.01 < Number(pedidoActual.totalUsd || 0)) {
+        return alert(`Falta por cubrir: $${fmt(Number(pedidoActual.totalUsd || 0) - sumaPagos)}`);
+      }
+
+      const num = String(state.correlativo++).padStart(5, '0');
+      (pedidoActual.items || []).forEach(item => {
         const prod = state.productos.find(p => p.id === item.id);
-        if (prod) prod.stock = Math.max(0, prod.stock - item.cant);
+        if (prod) prod.stock = Math.max(0, Number(prod.stock || 0) - Number(item.cant || 0));
       });
 
       const venta = {
@@ -166,31 +176,30 @@
         pagos: [...pagos]
       };
       state.ventas.push(venta);
-      state.cola.splice(pedidoActual._idx, 1);
+      state.cola.splice(idx, 1);
       saveState(state);
 
       renderTicket(venta);
       document.getElementById('panel-cobro').style.display = 'none';
-      pedidoActual = null;
-      cargarCola();
-      renderCierre();
+      pedidoActualId = null;
+      pagos = [];
     }
 
     function renderTicket(v) {
       const f = new Date(v.fecha).toLocaleString('es-VE');
       document.getElementById('ticket-body').innerHTML = `
         <div style="text-align:left;color:#000;">
-          <div><strong>Nro:</strong> ${v.nro} | <strong>Fecha:</strong> ${f}</div>
-          <div><strong>Vendedor:</strong> ${v.vendedor}</div>
-          <div><strong>Cliente:</strong> ${v.cliente.nombre}</div>
-          <div><strong>Cédula:</strong> ${v.cliente.cedula}</div>
+          <div><strong>Nro:</strong> ${escapeHtml(v.nro)} | <strong>Fecha:</strong> ${escapeHtml(f)}</div>
+          <div><strong>Vendedor:</strong> ${escapeHtml(v.vendedor)}</div>
+          <div><strong>Cliente:</strong> ${escapeHtml(v.cliente?.nombre || '')}</div>
+          <div><strong>Cédula:</strong> ${escapeHtml(v.cliente?.cedula || '')}</div>
           <div class="ticket-line"></div>
-          ${v.items.map(i => `<div>${i.cant}x ${i.nombre} — ${fmt(i.precio * i.cant)}</div>`).join('')}
+          ${(v.items || []).map(i => `<div>${i.cant}x ${escapeHtml(i.nombre)} — ${fmt(i.precio * i.cant)}</div>`).join('')}
           <div class="ticket-line"></div>
           <div style="font-size:14px;"><strong>TOTAL: ${fmt(v.totalUsd)}</strong></div>
           <div class="ticket-line"></div>
           <div><strong>Pagos:</strong></div>
-          ${v.pagos.map(p => `<div>- ${p.metodo}: ${fmt(p.monto)}</div>`).join('')}
+          ${(v.pagos || []).map(p => `<div>- ${escapeHtml(p.metodo)}: ${fmt(p.monto)}</div>`).join('')}
         </div>
       `;
     }
@@ -198,18 +207,18 @@
     function renderCierre() {
       const state = loadState();
       const hoy = new Date().toISOString().slice(0, 10);
-      const ventasHoy = state.ventas.filter(v => v.fecha.slice(0, 10) === hoy);
+      const ventasHoy = state.ventas.filter(v => String(v.fecha || '').slice(0, 10) === hoy);
       const porMetodo = {};
       METODOS_PAGO.forEach(m => porMetodo[m] = 0);
-      ventasHoy.forEach(v => v.pagos.forEach(p => porMetodo[p.metodo] = (porMetodo[p.metodo] || 0) + p.monto));
-      const total = ventasHoy.reduce((s, v) => s + v.totalUsd, 0);
+      ventasHoy.forEach(v => (v.pagos || []).forEach(p => porMetodo[p.metodo] = (porMetodo[p.metodo] || 0) + Number(p.monto || 0)));
+      const total = ventasHoy.reduce((s, v) => s + Number(v.totalUsd || 0), 0);
 
       document.getElementById('cierre-resumen').innerHTML = `
         <p><strong>Notas cobradas hoy:</strong> ${ventasHoy.length} | <strong>Total:</strong> $${fmt(total)}</p>
         <table>
           <thead><tr><th>Método de Pago</th><th class="text-right">Monto Recibido</th></tr></thead>
           <tbody>
-            ${Object.entries(porMetodo).map(([k, val]) => `<tr><td>${k}</td><td class="text-right">${fmt(val)}</td></tr>`).join('')}
+            ${Object.entries(porMetodo).map(([k, val]) => `<tr><td>${escapeHtml(k)}</td><td class="text-right">${fmt(val)}</td></tr>`).join('')}
           </tbody>
         </table>
       `;
@@ -231,7 +240,7 @@
     }
 
     exigirPasswordRol('cajera', 'Cajera', () => {
-      document.getElementById('pago-metodo').innerHTML = METODOS_PAGO.map(m => `<option value="${m}">${m}</option>`).join('');
+      document.getElementById('pago-metodo').innerHTML = METODOS_PAGO.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
       fillCategoriasSelect('cp-cat');
       const inputTasa = document.getElementById('input-tasa');
       inputTasa.addEventListener('focus', () => { tasaEditando = true; });
