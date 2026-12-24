@@ -1,7 +1,21 @@
 // =========================================================
-// CONFIGURACIÓN COMPARTIDA Y DATOS (LISTO PARA FIREBASE)
+// CONEXIÓN EN TIEMPO REAL CON FIREBASE FIRESTORE
 // =========================================================
-const STORAGE_KEY = 'pos_jesus_dd_v2';
+const firebaseConfig = {
+  apiKey: "AIzaSyAX1cITerUE-NMopEtxIG5jWxL5eFlM_lg",
+  authDomain: "base-de-datos-motodd-ventas.firebaseapp.com",
+  projectId: "base-de-datos-motodd-ventas",
+  storageBucket: "base-de-datos-motodd-ventas.firebasestorage.app",
+  messagingSenderId: "339407010189",
+  appId: "1:339407010189:web:cf46bc787d4794ea6da5c4",
+  measurementId: "G-CR1Q48ELYZ"
+};
+
+if (!firebase.apps.length) {
+  firebase.initializeApp(firebaseConfig);
+}
+const db = firebase.firestore();
+const STATE_DOC = db.collection('sistema_pos').doc('estado_general');
 
 const CATEGORIAS = [
   'Aceites y Lubricantes',
@@ -36,23 +50,37 @@ const DEFAULT_STATE = {
   clientes: [
     { cedula: 'V-12345678', nombre: 'Carlos Pérez', telefono: '0414-1234567', ubicacion: 'El Valle, Caracas', notas: 'Cliente frecuente' }
   ],
-  cola: [],     // Pedidos enviados por Vendedora esperando cobro en Caja
-  ventas: [],   // Ventas ya cobradas
+  cola: [],
+  ventas: [],
   correlativo: 1
 };
 
-// NOTA: Cuando conectes Firebase, solo reemplazaremos loadState() y saveState()
+let _currentState = structuredClone(DEFAULT_STATE);
+
+function startRealtimeSync(onUpdate) {
+  STATE_DOC.onSnapshot((doc) => {
+    if (doc.exists) {
+      _currentState = { ...structuredClone(DEFAULT_STATE), ...doc.data() };
+    } else {
+      STATE_DOC.set(DEFAULT_STATE);
+      _currentState = structuredClone(DEFAULT_STATE);
+    }
+    if (typeof onUpdate === 'function') onUpdate(_currentState);
+  }, (err) => {
+    console.error("Error sincronizando con Firebase:", err);
+  });
+}
+
 function loadState() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STATE));
-    return structuredClone(DEFAULT_STATE);
-  }
-  return JSON.parse(raw);
+  return _currentState;
 }
 
 function saveState(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  _currentState = state;
+  STATE_DOC.set(state).catch(err => {
+    console.error("Error guardando en Firebase:", err);
+    alert("No se pudo guardar en la nube. Revisa tu conexión o reglas de Firestore.");
+  });
 }
 
 function fillCategoriasSelect(selectId) {
