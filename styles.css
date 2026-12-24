@@ -7,7 +7,6 @@
   --accent: #f97316;
   --accent-dark: #ea580c;
   --ok: #16a34a;
-  --warn: #d97706;
   --danger: #dc2626;
 }
 
@@ -20,10 +19,6 @@ body { margin: 0; background: var(--bg); color: var(--text); }
 }
 .topbar h1 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
 .badge { background: var(--accent); color: #fff; padding: 3px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
-.nav-links a {
-  color: #d1d5db; text-decoration: none; margin-left: 12px; font-size: 0.9rem; font-weight: 500;
-}
-.nav-links a:hover, .nav-links a.active { color: #fff; text-decoration: underline; }
 
 .container { max-width: 1200px; margin: 20px auto; padding: 0 16px; }
 .grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
@@ -64,7 +59,11 @@ th { background: #f9fafb; color: var(--muted); font-weight: 600; }
 .text-right { text-align: right; }
 .low-stock { color: var(--danger); font-weight: 700; }
 
-/* TICKERA 80mm - NO FISCAL */
+.bloqueo {
+  max-width: 480px; margin: 80px auto; background: #fff; border: 1px solid var(--border);
+  border-radius: 10px; padding: 24px; text-align: center;
+}
+
 #ticket-area {
   width: 80mm; max-width: 100%; background: #fff; border: 1px dashed #9ca3af;
   padding: 12px; margin: 0 auto; font-family: 'Courier New', monospace; font-size: 12px; color: #000;
