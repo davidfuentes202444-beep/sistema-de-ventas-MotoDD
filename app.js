@@ -61,21 +61,52 @@ function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
 }
 
+function normalizeState(raw) {
+  const base = cloneDefault();
+  const data = (raw && typeof raw === 'object') ? raw : {};
+  return {
+    tasa: Number(data.tasa) > 0 ? Number(data.tasa) : base.tasa,
+    vendedores: Array.isArray(data.vendedores) && data.vendedores.length ? data.vendedores : base.vendedores,
+    productos: Array.isArray(data.productos) ? data.productos : base.productos,
+    clientes: Array.isArray(data.clientes) ? data.clientes : base.clientes,
+    cola: Array.isArray(data.cola) ? data.cola : [],
+    ventas: Array.isArray(data.ventas) ? data.ventas : [],
+    correlativo: Number(data.correlativo) > 0 ? Number(data.correlativo) : 1
+  };
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function parseNum(val, fallback = 0) {
+  const n = Number(String(val ?? '').replace(',', '.').trim());
+  return Number.isFinite(n) ? n : fallback;
+}
+
 function exigirPasswordRol(rol, tituloRol, onSuccess) {
   const sessionKey = `pos_auth_${rol}`;
+  const appContent = document.getElementById('app-content');
+  const loginRoot = document.getElementById('login-root');
+
   if (sessionStorage.getItem(sessionKey) === 'ok') {
+    if (loginRoot) loginRoot.innerHTML = '';
+    if (appContent) appContent.style.display = 'block';
     onSuccess();
     return;
   }
 
-  const appContent = document.getElementById('app-content');
-  const loginRoot = document.getElementById('login-root');
   if (appContent) appContent.style.display = 'none';
   if (!loginRoot) return;
 
   loginRoot.innerHTML = `
     <div class="login-box">
-      <h2>Acceso ${tituloRol}</h2>
+      <h2>Acceso ${escapeHtml(tituloRol)}</h2>
       <p style="color:#6b7280;font-size:0.9rem;margin:0 0 12px;">Ingresa la contraseña del módulo.</p>
       <label for="pass-input">Contraseña</label>
       <input id="pass-input" type="password" autocomplete="current-password" placeholder="••••••••">
@@ -123,10 +154,10 @@ function startRealtimeSync(onUpdate) {
   initFirebase();
   STATE_DOC.onSnapshot((doc) => {
     if (doc.exists) {
-      _currentState = { ...cloneDefault(), ...doc.data() };
+      _currentState = normalizeState(doc.data());
     } else {
       _currentState = cloneDefault();
-      STATE_DOC.set(_currentState).catch(err => console.error('Error inicializando doc:', err));
+      STATE_DOC.set(_currentState, { merge: true }).catch(err => console.error('Error inicializando doc:', err));
     }
     if (typeof onUpdate === 'function') onUpdate(_currentState);
   }, (err) => {
@@ -141,9 +172,10 @@ function loadState() {
 }
 
 function saveState(state) {
-  _currentState = state;
+  const normalized = normalizeState(state);
+  _currentState = normalized;
   if (!STATE_DOC) return;
-  STATE_DOC.set(state).catch(err => {
+  STATE_DOC.set(normalized, { merge: true }).catch(err => {
     console.error('Error guardando:', err);
     alert('No se pudo guardar en Firebase. Revisa conexión o reglas.');
   });
@@ -152,7 +184,7 @@ function saveState(state) {
 function fillCategoriasSelect(selectId) {
   const sel = document.getElementById(selectId);
   if (!sel) return;
-  sel.innerHTML = CATEGORIAS.map(c => `<option value="${c}">${c}</option>`).join('');
+  sel.innerHTML = CATEGORIAS.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
 }
 
 function fmt(n) {
@@ -161,24 +193,25 @@ function fmt(n) {
 
 function buscarClientePorCedula(cedulaInput) {
   const q = (cedulaInput || '').trim().toUpperCase();
-  return loadState().clientes.find(c => c.cedula.toUpperCase() === q) || null;
+  return loadState().clientes.find(c => String(c.cedula || '').toUpperCase() === q) || null;
 }
 
 function agregarProducto(data) {
-  const state = loadState();
+  const state = cloneDefault();
+  Object.assign(state, normalizeState(loadState()));
   if (!data.id || !data.nombre) return { ok: false, msg: 'Código y nombre son obligatorios.' };
   const codigo = data.id.trim().toUpperCase();
-  if (state.productos.some(p => p.id.toUpperCase() === codigo)) {
+  if (state.productos.some(p => String(p.id || '').toUpperCase() === codigo)) {
     return { ok: false, msg: 'Ya existe un producto con ese código.' };
   }
   state.productos.push({
     id: codigo,
     nombre: data.nombre.trim(),
     categoria: data.categoria,
-    stock: Number(data.stock || 0),
-    min: Number(data.min || 3),
-    costo: Number(data.costo || 0),
-    precio: Number(data.precio || 0)
+    stock: Math.max(0, Math.floor(parseNum(data.stock, 0))),
+    min: Math.max(0, Math.floor(parseNum(data.min, 3))),
+    costo: Math.max(0, parseNum(data.costo, 0)),
+    precio: Math.max(0, parseNum(data.precio, 0))
   });
   saveState(state);
   return { ok: true };
