@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema POS e Inventario - Inicio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="topbar">
+    <h1>Sistema de Inventario y POS <span class="badge">GitHub Ready</span></h1>
+  </div>
+
+  <div class="container" style="max-width: 850px; margin-top: 50px;">
+    <div class="card" style="text-align: center;">
+      <h2 style="font-size: 1.4rem; border: none;">Selecciona el módulo para esta computadora</h2>
+      <p style="color: var(--muted); margin-bottom: 24px;">Cada rol abre su propia página independiente.</p>
+
+      <div class="grid-3">
+        <div class="card" style="margin: 0;">
+          <h2>1. Vendedora / Mostrador</h2>
+          <p style="font-size: 0.85rem; color: var(--muted);">Perfil por vendedor, buscador de inventario, clientes por cédula, agregar productos y enviar pedido a caja.</p>
+          <a href="vendedor.html"><button style="width: 100%;">Abrir Vendedor</button></a>
+        </div>
+
+        <div class="card" style="margin: 0;">
+          <h2>2. Cajera / Caja</h2>
+          <p style="font-size: 0.85rem; color: var(--muted);">Actualizar tasa del día, cobrar pedidos con múltiples métodos, imprimir Nota de Entrega y Cierre de Caja.</p>
+          <a href="cajera.html"><button class="success" style="width: 100%;">Abrir Cajera</button></a>
+        </div>
+
+        <div class="card" style="margin: 0;">
+          <h2>3. Admin (Reportes)</h2>
+          <p style="font-size: 0.85rem; color: var(--muted);">Solo lectura: ventas diarias, semanales y mensuales, ranking por vendedor, utilidad y alertas de stock.</p>
+          <a href="admin.html"><button class="secondary" style="width: 100%;">Abrir Admin</button></a>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
