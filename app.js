@@ -8,11 +8,11 @@ const firebaseConfig = {
   measurementId: "G-CR1Q48ELYZ"
 };
 
-// URLs únicas por rol
-const URL_KEYS = {
-  vendedor: 'VEND-DD99',
-  cajera: 'CAJA-DD88',
-  admin: 'ADMIN-DD77'
+// Contraseñas por rol (cámbialas antes de operar)
+const ROLE_PASSWORDS = {
+  vendedor: '1234',
+  cajera: '5678',
+  admin: '9999'
 };
 
 const CATEGORIAS = [
@@ -61,18 +61,55 @@ function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
 }
 
-function validarAccesoRol(rol) {
-  const params = new URLSearchParams(window.location.search);
-  const key = params.get('key');
-  if (key && key === URL_KEYS[rol]) return true;
+function exigirPasswordRol(rol, tituloRol, onSuccess) {
+  const sessionKey = `pos_auth_${rol}`;
+  if (sessionStorage.getItem(sessionKey) === 'ok') {
+    onSuccess();
+    return;
+  }
 
-  document.body.innerHTML = `
-    <div class="bloqueo">
-      <h2>Acceso restringido</h2>
-      <p style="color:#6b7280;">Este módulo solo se abre desde su enlace único asignado.</p>
+  const appContent = document.getElementById('app-content');
+  const loginRoot = document.getElementById('login-root');
+  if (appContent) appContent.style.display = 'none';
+  if (!loginRoot) return;
+
+  loginRoot.innerHTML = `
+    <div class="login-box">
+      <h2>Acceso ${tituloRol}</h2>
+      <p style="color:#6b7280;font-size:0.9rem;margin:0 0 12px;">Ingresa la contraseña del módulo.</p>
+      <label for="pass-input">Contraseña</label>
+      <input id="pass-input" type="password" autocomplete="current-password" placeholder="••••••••">
+      <div class="login-error" id="pass-error"></div>
+      <button id="pass-btn" style="width:100%;">Entrar</button>
     </div>
   `;
-  return false;
+
+  const input = document.getElementById('pass-input');
+  const btn = document.getElementById('pass-btn');
+  const err = document.getElementById('pass-error');
+
+  function intentar() {
+    if (input.value === ROLE_PASSWORDS[rol]) {
+      sessionStorage.setItem(sessionKey, 'ok');
+      loginRoot.innerHTML = '';
+      if (appContent) appContent.style.display = 'block';
+      onSuccess();
+    } else {
+      err.textContent = 'Contraseña incorrecta.';
+      input.select();
+    }
+  }
+
+  btn.addEventListener('click', intentar);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') intentar();
+  });
+  input.focus();
+}
+
+function cerrarSesionRol(rol) {
+  sessionStorage.removeItem(`pos_auth_${rol}`);
+  location.reload();
 }
 
 function initFirebase() {
@@ -143,18 +180,6 @@ function agregarProducto(data) {
     costo: Number(data.costo || 0),
     precio: Number(data.precio || 0)
   });
-  saveState(state);
-  return { ok: true };
-}
-
-function eliminarVendedor(nombre) {
-  const state = loadState();
-  const limpio = (nombre || '').trim();
-  if (!limpio) return { ok: false, msg: 'Selecciona un vendedor.' };
-  if (state.vendedores.length <= 1) {
-    return { ok: false, msg: 'Debe quedar al menos un vendedor activo.' };
-  }
-  state.vendedores = state.vendedores.filter(v => v !== limpio);
   saveState(state);
   return { ok: true };
 }
