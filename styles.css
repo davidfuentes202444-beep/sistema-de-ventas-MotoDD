@@ -59,10 +59,12 @@ th { background: #f9fafb; color: var(--muted); font-weight: 600; }
 .text-right { text-align: right; }
 .low-stock { color: var(--danger); font-weight: 700; }
 
-.bloqueo {
-  max-width: 480px; margin: 80px auto; background: #fff; border: 1px solid var(--border);
-  border-radius: 10px; padding: 24px; text-align: center;
+.login-box {
+  max-width: 380px; margin: 90px auto; background: #fff; border: 1px solid var(--border);
+  border-radius: 10px; padding: 24px; box-shadow: 0 4px 14px rgba(0,0,0,0.06);
 }
+.login-box h2 { margin: 0 0 8px; }
+.login-error { color: var(--danger); font-size: 0.85rem; margin: 6px 0 10px; min-height: 18px; }
 
 #ticket-area {
   width: 80mm; max-width: 100%; background: #fff; border: 1px dashed #9ca3af;
