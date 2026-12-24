@@ -30,7 +30,6 @@
     </div>
 
     <div class="grid-2">
-      <!-- IZQUIERDA: INVENTARIO Y ALTA DE PRODUCTOS -->
       <div>
         <div class="card">
           <h2>Buscador de Inventario</h2>
@@ -62,7 +61,6 @@
         </div>
       </div>
 
-      <!-- DERECHA: CLIENTE POR CÉDULA Y CARRITO -->
       <div>
         <div class="card">
           <h2>Cliente (Buscador por Cédula)</h2>
@@ -96,6 +94,8 @@
     </div>
   </div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="app.js"></script>
   <script>
     let carrito = [];
@@ -254,6 +254,12 @@
     }
 
     init();
+    startRealtimeSync(() => {
+      renderVendedores();
+      renderProductos();
+      renderCarrito();
+      document.getElementById('tasa-badge').textContent = `Tasa: ${fmt(loadState().tasa)} Bs`;
+    });
   </script>
 </body>
 </html>
