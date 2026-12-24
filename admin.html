@@ -7,146 +7,153 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="topbar">
-    <h1>Panel Administrador <span class="badge">Control Total</span></h1>
-    <span id="estado-sync" style="font-size:0.85rem;color:#d1d5db;">Conectando...</span>
-  </div>
+  <div id="login-root"></div>
 
-  <div class="container">
-    <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-      <h2 style="border:none;margin:0;">Reportes de Ventas</h2>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        <button onclick="renderAdmin('diario')">Diario</button>
-        <button onclick="renderAdmin('semanal')">Semanal</button>
-        <button onclick="renderAdmin('mensual')">Mensual</button>
-        <button class="secondary" onclick="renderAdmin('todo')">Histórico</button>
+  <div id="app-content" style="display:none;">
+    <div class="topbar">
+      <h1>Panel Administrador <span class="badge">Control Total</span></h1>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="estado-sync" style="font-size:0.85rem;color:#d1d5db;">Conectando...</span>
+        <button class="secondary sm" onclick="cerrarSesionRol('admin')">Bloquear</button>
       </div>
     </div>
 
-    <div class="grid-4" style="margin-bottom:16px;">
-      <div class="kpi"><div class="label">Total Vendido</div><div class="value">$<span id="kpi-ventas">0.00</span></div></div>
-      <div class="kpi"><div class="label">Utilidad Estimada</div><div class="value">$<span id="kpi-utilidad">0.00</span></div></div>
-      <div class="kpi"><div class="label">Notas Emitidas</div><div class="value" id="kpi-notas">0</div></div>
-      <div class="kpi"><div class="label">Productos Stock Bajo</div><div class="value" id="kpi-bajo" style="color:var(--danger);">0</div></div>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <h2>Ranking de Ventas por Vendedor</h2>
-        <table><thead><tr><th>Vendedor</th><th>Notas</th><th class="text-right">Total ($)</th></tr></thead><tbody id="tb-vendedores"></tbody></table>
-      </div>
-      <div class="card">
-        <h2>Ingresos por Método de Pago</h2>
-        <table><thead><tr><th>Método</th><th class="text-right">Total</th></tr></thead><tbody id="tb-metodos"></tbody></table>
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <h2>Alertas de Stock Bajo</h2>
-        <table><thead><tr><th>Código</th><th>Producto</th><th>Stock / Mín.</th></tr></thead><tbody id="tb-stock"></tbody></table>
-      </div>
-      <div class="card">
-        <h2>Detalle de Ventas del Período</h2>
-        <table><thead><tr><th>Nro</th><th>Fecha</th><th>Vendedor</th><th>Cliente</th><th class="text-right">Total ($)</th></tr></thead><tbody id="tb-ventas"></tbody></table>
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <h2>Tasa y Gestión de Vendedores</h2>
-        <div style="display:flex;gap:8px;align-items:end;margin-bottom:12px;">
-          <div style="flex:1;"><label>Tasa del día (Bs / $)</label><input id="adm-tasa" type="number" step="0.01" style="margin:0;"></div>
-          <button onclick="admActualizarTasa()">Guardar Tasa</button>
-        </div>
-        <div style="display:flex;gap:8px;align-items:end;margin-bottom:10px;">
-          <div style="flex:1;"><label>Nuevo vendedor</label><input id="adm-vend-nuevo" style="margin:0;"></div>
-          <button class="secondary" onclick="admAgregarVendedor()">+ Agregar</button>
-        </div>
-        <table>
-          <thead><tr><th>Vendedor Activo</th><th></th></tr></thead>
-          <tbody id="tb-lista-vend"></tbody>
-        </table>
-      </div>
-
-      <div class="card">
-        <h2>Herramientas Avanzadas de Admin</h2>
+    <div class="container">
+      <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+        <h2 style="border:none;margin:0;">Reportes de Ventas</h2>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          <button class="secondary" onclick="exportarRespaldo()">Exportar Respaldo JSON</button>
-          <button class="danger" onclick="limpiarCola()">Vaciar Cola Pendiente</button>
-          <button class="danger" onclick="reiniciarCorrelativo()">Reiniciar Correlativo</button>
+          <button onclick="renderAdmin('diario')">Diario</button>
+          <button onclick="renderAdmin('semanal')">Semanal</button>
+          <button onclick="renderAdmin('mensual')">Mensual</button>
+          <button class="secondary" onclick="renderAdmin('todo')">Histórico</button>
         </div>
-        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
-        <h2>Cierre de Caja (Hoy)</h2>
-        <div id="adm-cierre"></div>
       </div>
-    </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <h2>Cola Pendiente (Cobrar desde Admin)</h2>
-        <table><thead><tr><th>Pedido</th><th>Vendedor</th><th>Cliente</th><th class="text-right">Total ($)</th><th></th></tr></thead><tbody id="adm-cola"></tbody></table>
-        <div id="adm-panel-cobro" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
-          <h3>Cobrar <span id="adm-cobro-id"></span> ($<span id="adm-cobro-usd">0.00</span>)</h3>
-          <div class="grid-2">
-            <div><label>Método</label><select id="adm-pago-metodo"></select></div>
-            <div><label>Monto</label><input id="adm-pago-monto" type="number" step="0.01"></div>
+      <div class="grid-4" style="margin-bottom:16px;">
+        <div class="kpi"><div class="label">Total Vendido</div><div class="value">$<span id="kpi-ventas">0.00</span></div></div>
+        <div class="kpi"><div class="label">Utilidad Estimada</div><div class="value">$<span id="kpi-utilidad">0.00</span></div></div>
+        <div class="kpi"><div class="label">Notas Emitidas</div><div class="value" id="kpi-notas">0</div></div>
+        <div class="kpi"><div class="label">Productos Stock Bajo</div><div class="value" id="kpi-bajo" style="color:var(--danger);">0</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Ranking de Ventas por Vendedor</h2>
+          <table><thead><tr><th>Vendedor</th><th>Notas</th><th class="text-right">Total ($)</th></tr></thead><tbody id="tb-vendedores"></tbody></table>
+        </div>
+        <div class="card">
+          <h2>Ingresos por Método de Pago</h2>
+          <table><thead><tr><th>Método</th><th class="text-right">Total</th></tr></thead><tbody id="tb-metodos"></tbody></table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Alertas de Stock Bajo</h2>
+          <table><thead><tr><th>Código</th><th>Producto</th><th>Stock / Mín.</th></tr></thead><tbody id="tb-stock"></tbody></table>
+        </div>
+        <div class="card">
+          <h2>Detalle de Ventas del Período</h2>
+          <table><thead><tr><th>Nro</th><th>Fecha</th><th>Vendedor</th><th>Cliente</th><th class="text-right">Total ($)</th></tr></thead><tbody id="tb-ventas"></tbody></table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Tasa y Vendedores</h2>
+          <div style="display:flex;gap:8px;align-items:end;margin-bottom:12px;">
+            <div style="flex:1;"><label>Tasa del día (Bs / $)</label><input id="adm-tasa" type="number" step="0.01" style="margin:0;"></div>
+            <button onclick="admActualizarTasa()">Guardar Tasa</button>
           </div>
-          <button class="secondary sm" onclick="admAgregarPago()">Agregar Pago</button>
-          <ul id="adm-lista-pagos"></ul>
-          <button class="success" style="width:100%;" onclick="admConfirmarCobro()">Confirmar Cobro e Imprimir</button>
+          <div style="display:flex;gap:8px;align-items:end;margin-bottom:10px;">
+            <div style="flex:1;"><label>Nuevo vendedor</label><input id="adm-vend-nuevo" style="margin:0;"></div>
+            <button class="secondary" onclick="admAgregarVendedor()">+ Agregar</button>
+          </div>
+          <table>
+            <thead><tr><th>Vendedores Registrados (Historial Protegido)</th></tr></thead>
+            <tbody id="tb-lista-vend"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>Herramientas Avanzadas de Admin</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="secondary" onclick="exportarRespaldo()">Exportar Respaldo JSON</button>
+            <button class="danger" onclick="limpiarCola()">Vaciar Cola Pendiente</button>
+            <button class="danger" onclick="reiniciarCorrelativo()">Reiniciar Correlativo</button>
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+          <h2>Cierre de Caja (Hoy)</h2>
+          <div id="adm-cierre"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Cola Pendiente (Cobrar desde Admin)</h2>
+          <table><thead><tr><th>Pedido</th><th>Vendedor</th><th>Cliente</th><th class="text-right">Total ($)</th><th></th></tr></thead><tbody id="adm-cola"></tbody></table>
+          <div id="adm-panel-cobro" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
+            <h3>Cobrar <span id="adm-cobro-id"></span> ($<span id="adm-cobro-usd">0.00</span>)</h3>
+            <div class="grid-2">
+              <div><label>Método</label><select id="adm-pago-metodo"></select></div>
+              <div><label>Monto</label><input id="adm-pago-monto" type="number" step="0.01"></div>
+            </div>
+            <button class="secondary sm" onclick="admAgregarPago()">Agregar Pago</button>
+            <ul id="adm-lista-pagos"></ul>
+            <button class="success" style="width:100%;" onclick="admConfirmarCobro()">Confirmar Cobro e Imprimir</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Tickera (80mm)</h2>
+          <div id="ticket-area">
+            <div class="ticket-center"><strong>NOTA DE ENTREGA</strong></div>
+            <div class="ticket-warning">NO DA DERECHO A CRÉDITO FISCAL</div>
+            <div id="ticket-body" class="ticket-center" style="color:#555;">Sin ticket activo.</div>
+            <div class="ticket-warning">NO DA DERECHO A CRÉDITO FISCAL</div>
+          </div>
+          <button class="secondary" style="width:100%;margin-top:10px;" onclick="window.print()">Imprimir Tickera</button>
         </div>
       </div>
 
       <div class="card">
-        <h2>Tickera (80mm)</h2>
-        <div id="ticket-area">
-          <div class="ticket-center"><strong>NOTA DE ENTREGA</strong></div>
-          <div class="ticket-warning">NO DA DERECHO A CRÉDITO FISCAL</div>
-          <div id="ticket-body" class="ticket-center" style="color:#555;">Sin ticket activo.</div>
-          <div class="ticket-warning">NO DA DERECHO A CRÉDITO FISCAL</div>
+        <h2>Inventario Completo (Admin)</h2>
+        <div class="grid-4">
+          <div><label>Código</label><input id="ap-id" placeholder="P-010"></div>
+          <div><label>Nombre</label><input id="ap-nombre"></div>
+          <div><label>Categoría</label><select id="ap-cat"></select></div>
+          <div><label>Stock / Mín.</label><input id="ap-stock" type="number" value="10"></div>
         </div>
-        <button class="secondary" style="width:100%;margin-top:10px;" onclick="window.print()">Imprimir Tickera</button>
+        <div class="grid-3">
+          <div><label>Costo ($)</label><input id="ap-costo" type="number" step="0.01" value="0"></div>
+          <div><label>Precio ($)</label><input id="ap-precio" type="number" step="0.01" value="0"></div>
+          <div style="display:flex;align-items:end;"><button onclick="admGuardarProd()">Agregar Producto</button></div>
+        </div>
+        <div style="overflow-x:auto;margin-top:10px;">
+          <table>
+            <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Stock</th><th>Costo</th><th>Precio</th><th></th></tr></thead>
+            <tbody id="adm-prod-tb"></tbody>
+          </table>
+        </div>
       </div>
-    </div>
 
-    <div class="card">
-      <h2>Inventario Completo (Admin)</h2>
-      <div class="grid-4">
-        <div><label>Código</label><input id="ap-id" placeholder="P-010"></div>
-        <div><label>Nombre</label><input id="ap-nombre"></div>
-        <div><label>Categoría</label><select id="ap-cat"></select></div>
-        <div><label>Stock / Mín.</label><input id="ap-stock" type="number" value="10"></div>
-      </div>
-      <div class="grid-3">
-        <div><label>Costo ($)</label><input id="ap-costo" type="number" step="0.01" value="0"></div>
-        <div><label>Precio ($)</label><input id="ap-precio" type="number" step="0.01" value="0"></div>
-        <div style="display:flex;align-items:end;"><button onclick="admGuardarProd()">Agregar Producto</button></div>
-      </div>
-      <div style="overflow-x:auto;margin-top:10px;">
-        <table>
-          <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Stock</th><th>Costo</th><th>Precio</th><th></th></tr></thead>
-          <tbody id="adm-prod-tb"></tbody>
+      <div class="card">
+        <h2>Base de Clientes (Buscar / Editar / Eliminar)</h2>
+        <div style="display:flex;gap:8px;">
+          <input id="ac-cedula" placeholder="Cédula (Ej. V-12345678)" style="margin:0;">
+          <button class="secondary" onclick="admBuscarCliente()">Buscar</button>
+        </div>
+        <div class="grid-3" style="margin-top:8px;">
+          <div><label>Nombre</label><input id="ac-nombre"></div>
+          <div><label>Teléfono</label><input id="ac-tel"></div>
+          <div><label>Ubicación</label><input id="ac-ubi"></div>
+        </div>
+        <button class="secondary sm" onclick="admGuardarCliente()">Guardar Cliente</button>
+        <table style="margin-top:10px;">
+          <thead><tr><th>Cédula</th><th>Nombre</th><th>Teléfono</th><th>Ubicación</th><th></th></tr></thead>
+          <tbody id="adm-cli-tb"></tbody>
         </table>
       </div>
-    </div>
-
-    <div class="card">
-      <h2>Base de Clientes (Buscar / Editar / Eliminar)</h2>
-      <div style="display:flex;gap:8px;">
-        <input id="ac-cedula" placeholder="Cédula (Ej. V-12345678)" style="margin:0;">
-        <button class="secondary" onclick="admBuscarCliente()">Buscar</button>
-      </div>
-      <div class="grid-3" style="margin-top:8px;">
-        <div><label>Nombre</label><input id="ac-nombre"></div>
-        <div><label>Teléfono</label><input id="ac-tel"></div>
-        <div><label>Ubicación</label><input id="ac-ubi"></div>
-      </div>
-      <button class="secondary sm" onclick="admGuardarCliente()">Guardar Cliente</button>
-      <table style="margin-top:10px;">
-        <thead><tr><th>Cédula</th><th>Nombre</th><th>Teléfono</th><th>Ubicación</th><th></th></tr></thead>
-        <tbody id="adm-cli-tb"></tbody>
-      </table>
     </div>
   </div>
 
@@ -176,12 +183,6 @@
       if (!s.vendedores.includes(n)) s.vendedores.push(n);
       saveState(s);
       document.getElementById('adm-vend-nuevo').value = '';
-    }
-
-    function admEliminarVendedor(n) {
-      if (!confirm(`¿Eliminar vendedor "${n}"?`)) return;
-      const res = eliminarVendedor(n);
-      if (!res.ok) alert(res.msg);
     }
 
     function exportarRespaldo() {
@@ -361,7 +362,7 @@
       if (!tasaEditando) admTasa.value = state.tasa;
 
       document.getElementById('tb-lista-vend').innerHTML = state.vendedores
-        .map(v => `<tr><td>${v}</td><td class="text-right"><button class="danger sm" onclick="admEliminarVendedor('${v}')">Eliminar</button></td></tr>`).join('');
+        .map(v => `<tr><td>${v}</td></tr>`).join('');
 
       const hoy = new Date().toISOString().slice(0, 10);
       const ventasHoy = state.ventas.filter(v => v.fecha.slice(0, 10) === hoy);
@@ -384,7 +385,7 @@
         <td class="text-right"><button class="danger sm" onclick="borrarCliente('${c.cedula}')">X</button></td></tr>`).join('');
     }
 
-    if (validarAccesoRol('admin')) {
+    exigirPasswordRol('admin', 'Administrador', () => {
       fillCategoriasSelect('ap-cat');
       document.getElementById('adm-pago-metodo').innerHTML = METODOS_PAGO.map(m => `<option value="${m}">${m}</option>`).join('');
       const admTasa = document.getElementById('adm-tasa');
@@ -395,7 +396,7 @@
         document.getElementById('estado-sync').textContent = 'En línea';
         renderAdmin(periodoActual);
       });
-    }
+    });
   </script>
 </body>
 </html>
