@@ -3,28 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cajera - Cobros y Cierre de Caja</title>
+  <title>Cajera - POS</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="topbar">
     <h1>Caja / Cajera</h1>
-    <div class="nav-links">
-      <a href="index.html">Inicio</a>
-      <a href="vendedor.html">Vendedora</a>
-      <a href="cajera.html" class="active">Cajera</a>
-      <a href="admin.html">Admin</a>
-    </div>
+    <span id="estado-sync" style="font-size:0.85rem;color:#d1d5db;">Conectando...</span>
   </div>
 
   <div class="container">
-    <div class="card" style="display:flex; flex-wrap:wrap; align-items:end; gap:12px;">
+    <div class="card" style="display:flex;flex-wrap:wrap;align-items:end;gap:12px;">
       <div style="width:200px;">
         <label>Tasa del día (Bs / $)</label>
         <input id="input-tasa" type="number" step="0.01" style="margin:0;">
       </div>
       <button onclick="actualizarTasa()">Actualizar Tasa</button>
-      <button class="secondary" onclick="cargarCola()">Refrescar Cola</button>
     </div>
 
     <div class="grid-2">
@@ -39,7 +33,7 @@
 
         <div class="card" id="panel-cobro" style="display:none;">
           <h2>Cobrar Pedido <span id="cobro-id"></span></h2>
-          <p id="cobro-info" style="font-size:0.88rem; color:var(--muted);"></p>
+          <p id="cobro-info" style="font-size:0.88rem;color:var(--muted);"></p>
           <div class="kpi" style="margin-bottom:10px;">
             <div class="label">Total a cobrar</div>
             <div class="value">$<span id="cobro-usd">0.00</span> / Bs <span id="cobro-bs">0.00</span></div>
@@ -47,11 +41,11 @@
           <label>Método de pago</label>
           <select id="pago-metodo"></select>
           <label>Monto pagado en ese método</label>
-          <div style="display:flex; gap:6px;">
+          <div style="display:flex;gap:6px;">
             <input id="pago-monto" type="number" step="0.01" placeholder="Monto" style="margin:0;">
             <button class="secondary" onclick="agregarPago()">Agregar Pago</button>
           </div>
-          <ul id="lista-pagos" style="font-size:0.88rem; padding-left:18px;"></ul>
+          <ul id="lista-pagos" style="font-size:0.88rem;padding-left:18px;"></ul>
           <button class="success" style="width:100%;" onclick="confirmarCobro()">Confirmar Cobro e Imprimir Ticket</button>
         </div>
 
@@ -65,14 +59,12 @@
         <div class="card">
           <h2>Vista Previa Tickera (80mm)</h2>
           <div id="ticket-area">
-            <div class="ticket-center">
-              <strong>NOTA DE ENTREGA</strong>
-            </div>
+            <div class="ticket-center"><strong>NOTA DE ENTREGA</strong></div>
             <div class="ticket-warning">NO DA DERECHO A CRÉDITO FISCAL</div>
             <div id="ticket-body" class="ticket-center" style="color:#555;">Cobra un pedido para generar el ticket.</div>
             <div class="ticket-warning">NO DA DERECHO A CRÉDITO FISCAL</div>
           </div>
-          <button class="secondary" style="width:100%; margin-top:10px;" onclick="window.print()">Imprimir Tickera</button>
+          <button class="secondary" style="width:100%;margin-top:10px;" onclick="window.print()">Imprimir Tickera</button>
         </div>
 
         <div class="card">
@@ -99,15 +91,7 @@
   <script>
     let pedidoActual = null;
     let pagos = [];
-
-    function init() {
-      const state = loadState();
-      document.getElementById('input-tasa').value = state.tasa;
-      document.getElementById('pago-metodo').innerHTML = METODOS_PAGO.map(m => `<option value="${m}">${m}</option>`).join('');
-      fillCategoriasSelect('cp-cat');
-      cargarCola();
-      renderCierre();
-    }
+    let tasaEditando = false;
 
     function actualizarTasa() {
       const val = Number(document.getElementById('input-tasa').value);
@@ -115,8 +99,8 @@
       const state = loadState();
       state.tasa = val;
       saveState(state);
-      alert('Tasa actualizada a ' + fmt(val) + ' Bs/$');
-      cargarCola();
+      tasaEditando = false;
+      alert('Tasa actualizada.');
     }
 
     function cargarCola() {
@@ -188,7 +172,7 @@
     function renderTicket(v) {
       const f = new Date(v.fecha).toLocaleString('es-VE');
       document.getElementById('ticket-body').innerHTML = `
-        <div style="text-align:left; color:#000;">
+        <div style="text-align:left;color:#000;">
           <div><strong>Nro:</strong> ${v.nro} | <strong>Fecha:</strong> ${f}</div>
           <div><strong>Vendedor:</strong> ${v.vendedor}</div>
           <div><strong>Cliente:</strong> ${v.cliente.nombre}</div>
@@ -239,12 +223,20 @@
       alert('Producto agregado.');
     }
 
-    init();
-    startRealtimeSync(() => {
-      document.getElementById('input-tasa').value = loadState().tasa;
-      cargarCola();
-      renderCierre();
-    });
+    if (validarAccesoRol('cajera')) {
+      document.getElementById('pago-metodo').innerHTML = METODOS_PAGO.map(m => `<option value="${m}">${m}</option>`).join('');
+      fillCategoriasSelect('cp-cat');
+      const inputTasa = document.getElementById('input-tasa');
+      inputTasa.addEventListener('focus', () => { tasaEditando = true; });
+      inputTasa.addEventListener('blur', () => { tasaEditando = false; });
+
+      startRealtimeSync((state) => {
+        document.getElementById('estado-sync').textContent = 'En línea';
+        if (!tasaEditando) inputTasa.value = state.tasa;
+        cargarCola();
+        renderCierre();
+      });
+    }
   </script>
 </body>
 </html>
