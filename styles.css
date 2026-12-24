@@ -78,7 +78,9 @@ th { background: #f9fafb; color: var(--muted); font-weight: 600; }
 .ticket-line { border-top: 1px dashed #000; margin: 6px 0; }
 
 @media print {
-  body * { visibility: hidden; }
-  #ticket-area, #ticket-area * { visibility: visible; }
-  #ticket-area { position: absolute; left: 0; top: 0; width: 80mm; border: none; padding: 2mm; }
+  body { background: #fff; }
+  #login-root, .topbar, .card:not(:has(#ticket-area)) { display: none !important; }
+  .container { margin: 0; padding: 0; max-width: none; }
+  .card { border: none; box-shadow: none; padding: 0; margin: 0; }
+  #ticket-area { width: 80mm; border: none; padding: 2mm; margin: 0; }
 }
