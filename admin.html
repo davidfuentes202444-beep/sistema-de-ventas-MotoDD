@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin - Control Total</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <div id="login-root"></div>
@@ -159,17 +159,17 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
   <script>
     let periodoActual = 'diario';
     let tasaEditando = false;
-    let pedidoAdm = null;
+    let pedidoAdmId = null;
     let pagosAdm = [];
 
     function admActualizarTasa() {
-      const val = Number(document.getElementById('adm-tasa').value);
-      if (!val || val <= 0) return alert('Tasa inválida.');
-      const s = loadState();
+      const val = parseNum(document.getElementById('adm-tasa').value, 0);
+      if (val <= 0) return alert('Tasa inválida.');
+      const s = normalizeState(loadState());
       s.tasa = val;
       saveState(s);
       tasaEditando = false;
@@ -179,7 +179,7 @@
     function admAgregarVendedor() {
       const n = document.getElementById('adm-vend-nuevo').value.trim();
       if (!n) return;
-      const s = loadState();
+      const s = normalizeState(loadState());
       if (!s.vendedores.includes(n)) s.vendedores.push(n);
       saveState(s);
       document.getElementById('adm-vend-nuevo').value = '';
@@ -195,14 +195,14 @@
 
     function limpiarCola() {
       if (!confirm('¿Vaciar todos los pedidos pendientes de la cola?')) return;
-      const s = loadState();
+      const s = normalizeState(loadState());
       s.cola = [];
       saveState(s);
     }
 
     function reiniciarCorrelativo() {
       if (!confirm('¿Reiniciar correlativo de notas a 1?')) return;
-      const s = loadState();
+      const s = normalizeState(loadState());
       s.correlativo = 1;
       saveState(s);
     }
@@ -223,20 +223,20 @@
     }
 
     function editarStockPrecio(id) {
-      const s = loadState();
+      const s = normalizeState(loadState());
       const p = s.productos.find(x => x.id === id);
       if (!p) return;
-      const stock = prompt('Nuevo stock:', p.stock);
-      const precio = prompt('Nuevo precio ($):', p.precio);
-      if (stock === null || precio === null) return;
-      p.stock = Number(stock);
-      p.precio = Number(precio);
+      const stockIn = prompt('Nuevo stock:', p.stock);
+      const precioIn = prompt('Nuevo precio ($):', p.precio);
+      if (stockIn === null || precioIn === null) return;
+      p.stock = Math.max(0, Math.floor(parseNum(stockIn, p.stock)));
+      p.precio = Math.max(0, parseNum(precioIn, p.precio));
       saveState(s);
     }
 
     function borrarProd(id) {
       if (!confirm(`¿Eliminar producto ${id}?`)) return;
-      const s = loadState();
+      const s = normalizeState(loadState());
       s.productos = s.productos.filter(p => p.id !== id);
       saveState(s);
     }
@@ -244,17 +244,17 @@
     function admBuscarCliente() {
       const c = buscarClientePorCedula(document.getElementById('ac-cedula').value);
       if (!c) return alert('No encontrado.');
-      document.getElementById('ac-nombre').value = c.nombre;
-      document.getElementById('ac-tel').value = c.telefono;
-      document.getElementById('ac-ubi').value = c.ubicacion;
+      document.getElementById('ac-nombre').value = c.nombre || '';
+      document.getElementById('ac-tel').value = c.telefono || '';
+      document.getElementById('ac-ubi').value = c.ubicacion || '';
     }
 
     function admGuardarCliente() {
       const cedula = document.getElementById('ac-cedula').value.trim().toUpperCase();
       const nombre = document.getElementById('ac-nombre').value.trim();
       if (!cedula || !nombre) return alert('Cédula y nombre requeridos.');
-      const s = loadState();
-      const idx = s.clientes.findIndex(c => c.cedula.toUpperCase() === cedula);
+      const s = normalizeState(loadState());
+      const idx = s.clientes.findIndex(c => String(c.cedula || '').toUpperCase() === cedula);
       const obj = { cedula, nombre, telefono: document.getElementById('ac-tel').value.trim(), ubicacion: document.getElementById('ac-ubi').value.trim(), notas: '' };
       if (idx >= 0) s.clientes[idx] = obj;
       else s.clientes.push(obj);
@@ -263,57 +263,69 @@
 
     function borrarCliente(cedula) {
       if (!confirm(`¿Eliminar cliente ${cedula}?`)) return;
-      const s = loadState();
+      const s = normalizeState(loadState());
       s.clientes = s.clientes.filter(c => c.cedula !== cedula);
       saveState(s);
     }
 
-    function admCobrarIdx(idx) {
+    function admCobrarId(id) {
       const s = loadState();
-      pedidoAdm = { ...s.cola[idx], _idx: idx };
+      const pedido = s.cola.find(p => p.id === id);
+      if (!pedido) return;
+      pedidoAdmId = pedido.id;
       pagosAdm = [];
       document.getElementById('adm-panel-cobro').style.display = 'block';
-      document.getElementById('adm-cobro-id').textContent = pedidoAdm.id;
-      document.getElementById('adm-cobro-usd').textContent = fmt(pedidoAdm.totalUsd);
+      document.getElementById('adm-cobro-id').textContent = pedido.id;
+      document.getElementById('adm-cobro-usd').textContent = fmt(pedido.totalUsd);
       document.getElementById('adm-lista-pagos').innerHTML = '';
     }
 
     function admAgregarPago() {
       const metodo = document.getElementById('adm-pago-metodo').value;
-      const monto = Number(document.getElementById('adm-pago-monto').value);
-      if (!monto || monto <= 0) return;
+      const monto = parseNum(document.getElementById('adm-pago-monto').value, 0);
+      if (monto <= 0) return;
       pagosAdm.push({ metodo, monto });
       document.getElementById('adm-pago-monto').value = '';
-      document.getElementById('adm-lista-pagos').innerHTML = pagosAdm.map(p => `<li>${p.metodo}: ${fmt(p.monto)}</li>`).join('');
+      document.getElementById('adm-lista-pagos').innerHTML = pagosAdm.map(p => `<li>${escapeHtml(p.metodo)}: ${fmt(p.monto)}</li>`).join('');
     }
 
     function admConfirmarCobro() {
-      if (!pedidoAdm || !pagosAdm.length) return alert('Selecciona pedido y pagos.');
-      const s = loadState();
+      if (!pedidoAdmId || !pagosAdm.length) return alert('Selecciona pedido y pagos.');
+      const s = normalizeState(loadState());
+      const idx = s.cola.findIndex(p => p.id === pedidoAdmId);
+      if (idx < 0) return alert('El pedido ya no está en la cola.');
+      const pedidoAdm = s.cola[idx];
+
+      const sumaPagos = pagosAdm.reduce((acc, p) => acc + p.monto, 0);
+      if (sumaPagos + 0.01 < Number(pedidoAdm.totalUsd || 0)) {
+        return alert(`Falta por cubrir: $${fmt(Number(pedidoAdm.totalUsd || 0) - sumaPagos)}`);
+      }
+
       const nro = String(s.correlativo++).padStart(5, '0');
-      pedidoAdm.items.forEach(item => {
+      (pedidoAdm.items || []).forEach(item => {
         const prod = s.productos.find(p => p.id === item.id);
-        if (prod) prod.stock = Math.max(0, prod.stock - item.cant);
+        if (prod) prod.stock = Math.max(0, Number(prod.stock || 0) - Number(item.cant || 0));
       });
       const venta = {
         nro, fecha: new Date().toISOString(), vendedor: pedidoAdm.vendedor,
         cliente: pedidoAdm.cliente, items: pedidoAdm.items, totalUsd: pedidoAdm.totalUsd, pagos: [...pagosAdm]
       };
       s.ventas.push(venta);
-      s.cola.splice(pedidoAdm._idx, 1);
+      s.cola.splice(idx, 1);
       saveState(s);
       document.getElementById('ticket-body').innerHTML = `
         <div style="text-align:left;color:#000;">
-          <div><strong>Nro:</strong> ${venta.nro} | <strong>Vendedor:</strong> ${venta.vendedor}</div>
-          <div><strong>Cliente:</strong> ${venta.cliente.nombre} (${venta.cliente.cedula})</div>
+          <div><strong>Nro:</strong> ${escapeHtml(venta.nro)} | <strong>Vendedor:</strong> ${escapeHtml(venta.vendedor)}</div>
+          <div><strong>Cliente:</strong> ${escapeHtml(venta.cliente?.nombre || '')} (${escapeHtml(venta.cliente?.cedula || '')})</div>
           <div class="ticket-line"></div>
-          ${venta.items.map(i => `<div>${i.cant}x ${i.nombre} — ${fmt(i.precio * i.cant)}</div>`).join('')}
+          ${(venta.items || []).map(i => `<div>${i.cant}x ${escapeHtml(i.nombre)} — ${fmt(i.precio * i.cant)}</div>`).join('')}
           <div class="ticket-line"></div>
           <div><strong>TOTAL: ${fmt(venta.totalUsd)}</strong></div>
-          <div><strong>Pagos:</strong> ${venta.pagos.map(p => `${p.metodo} ${fmt(p.monto)}`).join(', ')}</div>
+          <div><strong>Pagos:</strong> ${(venta.pagos || []).map(p => `${escapeHtml(p.metodo)} ${fmt(p.monto)}`).join(', ')}</div>
         </div>`;
       document.getElementById('adm-panel-cobro').style.display = 'none';
-      pedidoAdm = null;
+      pedidoAdmId = null;
+      pagosAdm = [];
     }
 
     function renderAdmin(periodo) {
@@ -331,12 +343,12 @@
       let total = 0, costoTotal = 0;
       const porVend = {}, porMet = {};
       ventas.forEach(v => {
-        total += v.totalUsd;
-        v.items.forEach(i => costoTotal += (i.costo || 0) * i.cant);
+        total += Number(v.totalUsd || 0);
+        (v.items || []).forEach(i => costoTotal += Number(i.costo || 0) * Number(i.cant || 0));
         if (!porVend[v.vendedor]) porVend[v.vendedor] = { notas: 0, total: 0 };
         porVend[v.vendedor].notas++;
-        porVend[v.vendedor].total += v.totalUsd;
-        v.pagos.forEach(p => porMet[p.metodo] = (porMet[p.metodo] || 0) + p.monto);
+        porVend[v.vendedor].total += Number(v.totalUsd || 0);
+        (v.pagos || []).forEach(p => porMet[p.metodo] = (porMet[p.metodo] || 0) + Number(p.monto || 0));
       });
 
       const bajos = state.productos.filter(p => p.stock <= p.min);
@@ -347,47 +359,47 @@
 
       document.getElementById('tb-vendedores').innerHTML = Object.entries(porVend)
         .sort((a,b) => b[1].total - a[1].total)
-        .map(([n, d]) => `<tr><td>${n}</td><td>${d.notas}</td><td class="text-right">${fmt(d.total)}</td></tr>`).join('') || '<tr><td colspan="3">Sin ventas.</td></tr>';
+        .map(([n, d]) => `<tr><td>${escapeHtml(n)}</td><td>${d.notas}</td><td class="text-right">${fmt(d.total)}</td></tr>`).join('') || '<tr><td colspan="3">Sin ventas.</td></tr>';
 
       document.getElementById('tb-metodos').innerHTML = Object.entries(porMet)
-        .map(([m, val]) => `<tr><td>${m}</td><td class="text-right">${fmt(val)}</td></tr>`).join('') || '<tr><td colspan="2">Sin pagos.</td></tr>';
+        .map(([m, val]) => `<tr><td>${escapeHtml(m)}</td><td class="text-right">${fmt(val)}</td></tr>`).join('') || '<tr><td colspan="2">Sin pagos.</td></tr>';
 
       document.getElementById('tb-stock').innerHTML = bajos
-        .map(p => `<tr><td>${p.id}</td><td>${p.nombre}</td><td class="low-stock">${p.stock} / ${p.min}</td></tr>`).join('') || '<tr><td colspan="3">Todo bien.</td></tr>';
+        .map(p => `<tr><td>${escapeHtml(p.id)}</td><td>${escapeHtml(p.nombre)}</td><td class="low-stock">${p.stock} / ${p.min}</td></tr>`).join('') || '<tr><td colspan="3">Todo bien.</td></tr>';
 
       document.getElementById('tb-ventas').innerHTML = ventas.slice().reverse()
-        .map(v => `<tr><td>${v.nro}</td><td>${new Date(v.fecha).toLocaleDateString('es-VE')}</td><td>${v.vendedor}</td><td>${v.cliente.nombre}</td><td class="text-right">${fmt(v.totalUsd)}</td></tr>`).join('') || '<tr><td colspan="5">Sin ventas.</td></tr>';
+        .map(v => `<tr><td>${escapeHtml(v.nro)}</td><td>${escapeHtml(new Date(v.fecha).toLocaleDateString('es-VE'))}</td><td>${escapeHtml(v.vendedor)}</td><td>${escapeHtml(v.cliente?.nombre || '')}</td><td class="text-right">${fmt(v.totalUsd)}</td></tr>`).join('') || '<tr><td colspan="5">Sin ventas.</td></tr>';
 
       const admTasa = document.getElementById('adm-tasa');
       if (!tasaEditando) admTasa.value = state.tasa;
 
       document.getElementById('tb-lista-vend').innerHTML = state.vendedores
-        .map(v => `<tr><td>${v}</td></tr>`).join('');
+        .map(v => `<tr><td>${escapeHtml(v)}</td></tr>`).join('');
 
       const hoy = new Date().toISOString().slice(0, 10);
-      const ventasHoy = state.ventas.filter(v => v.fecha.slice(0, 10) === hoy);
-      const totalHoy = ventasHoy.reduce((s, v) => s + v.totalUsd, 0);
+      const ventasHoy = state.ventas.filter(v => String(v.fecha || '').slice(0, 10) === hoy);
+      const totalHoy = ventasHoy.reduce((s, v) => s + Number(v.totalUsd || 0), 0);
       document.getElementById('adm-cierre').innerHTML = `<strong>Hoy:</strong> ${ventasHoy.length} notas | <strong>Total:</strong> $${fmt(totalHoy)}`;
 
       document.getElementById('adm-cola').innerHTML = state.cola.length
-        ? state.cola.map((p, i) => `<tr><td>${p.id}</td><td>${p.vendedor}</td><td>${p.cliente.nombre}</td><td class="text-right">${fmt(p.totalUsd)}</td><td><button class="sm" onclick="admCobrarIdx(${i})">Cobrar</button></td></tr>`).join('')
+        ? state.cola.map((p) => `<tr><td>${escapeHtml(p.id)}</td><td>${escapeHtml(p.vendedor)}</td><td>${escapeHtml(p.cliente?.nombre || '')}</td><td class="text-right">${fmt(p.totalUsd)}</td><td><button class="sm" onclick="admCobrarId('${escapeHtml(p.id)}')">Cobrar</button></td></tr>`).join('')
         : '<tr><td colspan="5">Sin pedidos pendientes.</td></tr>';
 
       document.getElementById('adm-prod-tb').innerHTML = state.productos.map(p => `
-        <tr><td>${p.id}</td><td>${p.nombre}</td><td>${p.categoria}</td><td>${p.stock}</td><td>${fmt(p.costo)}</td><td>${fmt(p.precio)}</td>
+        <tr><td>${escapeHtml(p.id)}</td><td>${escapeHtml(p.nombre)}</td><td>${escapeHtml(p.categoria)}</td><td>${p.stock}</td><td>${fmt(p.costo)}</td><td>${fmt(p.precio)}</td>
         <td class="text-right">
-          <button class="secondary sm" onclick="editarStockPrecio('${p.id}')">Editar</button>
-          <button class="danger sm" onclick="borrarProd('${p.id}')">X</button>
+          <button class="secondary sm" onclick="editarStockPrecio('${escapeHtml(p.id)}')">Editar</button>
+          <button class="danger sm" onclick="borrarProd('${escapeHtml(p.id)}')">X</button>
         </td></tr>`).join('');
 
       document.getElementById('adm-cli-tb').innerHTML = state.clientes.map(c => `
-        <tr><td>${c.cedula}</td><td>${c.nombre}</td><td>${c.telefono}</td><td>${c.ubicacion}</td>
-        <td class="text-right"><button class="danger sm" onclick="borrarCliente('${c.cedula}')">X</button></td></tr>`).join('');
+        <tr><td>${escapeHtml(c.cedula)}</td><td>${escapeHtml(c.nombre)}</td><td>${escapeHtml(c.telefono)}</td><td>${escapeHtml(c.ubicacion)}</td>
+        <td class="text-right"><button class="danger sm" onclick="borrarCliente('${escapeHtml(c.cedula)}')">X</button></td></tr>`).join('');
     }
 
     exigirPasswordRol('admin', 'Administrador', () => {
       fillCategoriasSelect('ap-cat');
-      document.getElementById('adm-pago-metodo').innerHTML = METODOS_PAGO.map(m => `<option value="${m}">${m}</option>`).join('');
+      document.getElementById('adm-pago-metodo').innerHTML = METODOS_PAGO.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
       const admTasa = document.getElementById('adm-tasa');
       admTasa.addEventListener('focus', () => { tasaEditando = true; });
       admTasa.addEventListener('blur', () => { tasaEditando = false; });
