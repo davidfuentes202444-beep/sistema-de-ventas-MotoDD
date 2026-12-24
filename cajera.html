@@ -18,7 +18,6 @@
   </div>
 
   <div class="container">
-    <!-- TASA DEL DÍA (SOLO CAJERA) -->
     <div class="card" style="display:flex; flex-wrap:wrap; align-items:end; gap:12px;">
       <div style="width:200px;">
         <label>Tasa del día (Bs / $)</label>
@@ -29,7 +28,6 @@
     </div>
 
     <div class="grid-2">
-      <!-- IZQUIERDA: COLA, COBRO Y ALTA RÁPIDA DE PRODUCTO -->
       <div>
         <div class="card">
           <h2>Pedidos Pendientes por Cobrar</h2>
@@ -63,7 +61,6 @@
         </div>
       </div>
 
-      <!-- DERECHA: TICKERA NO FISCAL + AGREGAR PRODUCTO -->
       <div>
         <div class="card">
           <h2>Vista Previa Tickera (80mm)</h2>
@@ -96,6 +93,8 @@
     </div>
   </div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="app.js"></script>
   <script>
     let pedidoActual = null;
@@ -161,7 +160,6 @@
       const state = loadState();
       const num = String(state.correlativo++).padStart(5, '0');
 
-      // Descontar stock
       pedidoActual.items.forEach(item => {
         const prod = state.productos.find(p => p.id === item.id);
         if (prod) prod.stock = Math.max(0, prod.stock - item.cant);
@@ -187,7 +185,6 @@
       renderCierre();
     }
 
-    // Ticket limpio: SIN la palabra "divisa" y SIN mostrar la tasa
     function renderTicket(v) {
       const f = new Date(v.fecha).toLocaleString('es-VE');
       document.getElementById('ticket-body').innerHTML = `
@@ -243,6 +240,11 @@
     }
 
     init();
+    startRealtimeSync(() => {
+      document.getElementById('input-tasa').value = loadState().tasa;
+      cargarCola();
+      renderCierre();
+    });
   </script>
 </body>
 </html>
