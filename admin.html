@@ -3,24 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin - Reportes y Ventas</title>
+  <title>Admin - Reportes</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="topbar">
     <h1>Panel Administrador <span class="badge">Solo Reportes</span></h1>
-    <div class="nav-links">
-      <a href="index.html">Inicio</a>
-      <a href="vendedor.html">Vendedora</a>
-      <a href="cajera.html">Cajera</a>
-      <a href="admin.html" class="active">Admin</a>
-    </div>
+    <span id="estado-sync" style="font-size:0.85rem;color:#d1d5db;">Conectando...</span>
   </div>
 
   <div class="container">
-    <div class="card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
-      <h2 style="border:none; margin:0;">Filtro de Período</h2>
-      <div style="display:flex; gap:8px;">
+    <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+      <h2 style="border:none;margin:0;">Filtro de Período</h2>
+      <div style="display:flex;gap:8px;">
         <button onclick="renderAdmin('diario')">Diario</button>
         <button onclick="renderAdmin('semanal')">Semanal</button>
         <button onclick="renderAdmin('mensual')">Mensual</button>
@@ -109,8 +104,12 @@
         .map(v => `<tr><td>${v.nro}</td><td>${new Date(v.fecha).toLocaleDateString('es-VE')}</td><td>${v.vendedor}</td><td>${v.cliente.nombre}</td><td class="text-right">${fmt(v.totalUsd)}</td></tr>`).join('') || '<tr><td colspan="5">Sin ventas en este período.</td></tr>';
     }
 
-    renderAdmin('diario');
-    startRealtimeSync(() => renderAdmin(periodoActual));
+    if (validarAccesoRol('admin')) {
+      startRealtimeSync(() => {
+        document.getElementById('estado-sync').textContent = 'En línea';
+        renderAdmin(periodoActual);
+      });
+    }
   </script>
 </body>
 </html>
