@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - Reportes y Ventas</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="topbar">
+    <h1>Panel Administrador <span class="badge">Solo Reportes</span></h1>
+    <div class="nav-links">
+      <a href="index.html">Inicio</a>
+      <a href="vendedor.html">Vendedora</a>
+      <a href="cajera.html">Cajera</a>
+      <a href="admin.html" class="active">Admin</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+      <h2 style="border:none; margin:0;">Filtro de Período</h2>
+      <div style="display:flex; gap:8px;">
+        <button onclick="renderAdmin('diario')">Diario</button>
+        <button onclick="renderAdmin('semanal')">Semanal</button>
+        <button onclick="renderAdmin('mensual')">Mensual</button>
+        <button class="secondary" onclick="renderAdmin('todo')">Histórico</button>
+      </div>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:16px;">
+      <div class="kpi"><div class="label">Total Vendido</div><div class="value">$<span id="kpi-ventas">0.00</span></div></div>
+      <div class="kpi"><div class="label">Utilidad Estimada</div><div class="value">$<span id="kpi-utilidad">0.00</span></div></div>
+      <div class="kpi"><div class="label">Notas Emitidas</div><div class="value" id="kpi-notas">0</div></div>
+      <div class="kpi"><div class="label">Productos Stock Bajo</div><div class="value" id="kpi-bajo" style="color:var(--danger);">0</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Ranking de Ventas por Vendedor</h2>
+        <table><thead><tr><th>Vendedor</th><th>Notas</th><th class="text-right">Total ($)</th></tr></thead><tbody id="tb-vendedores"></tbody></table>
+      </div>
+      <div class="card">
+        <h2>Ingresos por Método de Pago</h2>
+        <table><thead><tr><th>Método</th><th class="text-right">Total</th></tr></thead><tbody id="tb-metodos"></tbody></table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Alertas de Stock Bajo</h2>
+        <table><thead><tr><th>Código</th><th>Producto</th><th>Stock / Mín.</th></tr></thead><tbody id="tb-stock"></tbody></table>
+      </div>
+      <div class="card">
+        <h2>Detalle de Ventas del Período</h2>
+        <table><thead><tr><th>Nro</th><th>Fecha</th><th>Vendedor</th><th>Cliente</th><th class="text-right">Total ($)</th></tr></thead><tbody id="tb-ventas"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    function renderAdmin(periodo) {
+      const state = loadState();
+      const ahora = new Date();
+      const ventas = state.ventas.filter(v => {
+        const d = new Date(v.fecha);
+        if (periodo === 'diario') return d.toDateString() === ahora.toDateString();
+        if (periodo === 'semanal') return (ahora - d) / 86400000 <= 7;
+        if (periodo === 'mensual') return d.getMonth() === ahora.getMonth() && d.getFullYear() === ahora.getFullYear();
+        return true;
+      });
+
+      let total = 0, costoTotal = 0;
+      const porVend = {}, porMet = {};
+
+      ventas.forEach(v => {
+        total += v.totalUsd;
+        v.items.forEach(i => costoTotal += (i.costo || 0) * i.cant);
+        if (!porVend[v.vendedor]) porVend[v.vendedor] = { notas: 0, total: 0 };
+        porVend[v.vendedor].notas++;
+        porVend[v.vendedor].total += v.totalUsd;
+        v.pagos.forEach(p => porMet[p.metodo] = (porMet[p.metodo] || 0) + p.monto);
+      });
+
+      const bajos = state.productos.filter(p => p.stock <= p.min);
+
+      document.getElementById('kpi-ventas').textContent = fmt(total);
+      document.getElementById('kpi-utilidad').textContent = fmt(total - costoTotal);
+      document.getElementById('kpi-notas').textContent = ventas.length;
+      document.getElementById('kpi-bajo').textContent = bajos.length;
+
+      document.getElementById('tb-vendedores').innerHTML = Object.entries(porVend)
+        .sort((a,b) => b[1].total - a[1].total)
+        .map(([n, d]) => `<tr><td>${n}</td><td>${d.notas}</td><td class="text-right">${fmt(d.total)}</td></tr>`).join('') || '<tr><td colspan="3">Sin ventas.</td></tr>';
+
+      document.getElementById('tb-metodos').innerHTML = Object.entries(porMet)
+        .map(([m, val]) => `<tr><td>${m}</td><td class="text-right">${fmt(val)}</td></tr>`).join('') || '<tr><td colspan="2">Sin pagos.</td></tr>';
+
+      document.getElementById('tb-stock').innerHTML = bajos
+        .map(p => `<tr><td>${p.id}</td><td>${p.nombre}</td><td class="low-stock">${p.stock} / ${p.min}</td></tr>`).join('') || '<tr><td colspan="3">Todo el inventario está bien.</td></tr>';
+
+      document.getElementById('tb-ventas').innerHTML = ventas.slice().reverse()
+        .map(v => `<tr><td>${v.nro}</td><td>${new Date(v.fecha).toLocaleDateString('es-VE')}</td><td>${v.vendedor}</td><td>${v.cliente.nombre}</td><td class="text-right">${fmt(v.totalUsd)}</td></tr>`).join('') || '<tr><td colspan="5">Sin ventas en este período.</td></tr>';
+    }
+
+    renderAdmin('diario');
+  </script>
+</body>
+</html>
