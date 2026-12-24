@@ -8,7 +8,7 @@ const firebaseConfig = {
   measurementId: "G-CR1Q48ELYZ"
 };
 
-// URLs únicas por rol (ejemplo: vendedor.html?key=VEND-DD99)
+// URLs únicas por rol
 const URL_KEYS = {
   vendedor: 'VEND-DD99',
   cajera: 'CAJA-DD88',
@@ -56,7 +56,6 @@ const DEFAULT_STATE = {
 let db = null;
 let STATE_DOC = null;
 let _currentState = cloneDefault();
-let _ready = false;
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -77,12 +76,8 @@ function validarAccesoRol(rol) {
 }
 
 function initFirebase() {
-  if (typeof firebase === 'undefined') {
-    throw new Error('No cargó el SDK de Firebase.');
-  }
-  if (!firebase.apps.length) {
-    firebase.initializeApp(firebaseConfig);
-  }
+  if (typeof firebase === 'undefined') throw new Error('No cargó el SDK de Firebase.');
+  if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   db = firebase.firestore();
   STATE_DOC = db.collection('sistema_pos').doc('estado_general');
 }
@@ -96,7 +91,6 @@ function startRealtimeSync(onUpdate) {
       _currentState = cloneDefault();
       STATE_DOC.set(_currentState).catch(err => console.error('Error inicializando doc:', err));
     }
-    _ready = true;
     if (typeof onUpdate === 'function') onUpdate(_currentState);
   }, (err) => {
     console.error('Error Firestore:', err);
@@ -149,6 +143,18 @@ function agregarProducto(data) {
     costo: Number(data.costo || 0),
     precio: Number(data.precio || 0)
   });
+  saveState(state);
+  return { ok: true };
+}
+
+function eliminarVendedor(nombre) {
+  const state = loadState();
+  const limpio = (nombre || '').trim();
+  if (!limpio) return { ok: false, msg: 'Selecciona un vendedor.' };
+  if (state.vendedores.length <= 1) {
+    return { ok: false, msg: 'Debe quedar al menos un vendedor activo.' };
+  }
+  state.vendedores = state.vendedores.filter(v => v !== limpio);
   saveState(state);
   return { ok: true };
 }
