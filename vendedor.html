@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Vendedor - POS</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <div id="login-root"></div>
@@ -98,7 +98,7 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
   <script>
     let carrito = [];
 
@@ -106,14 +106,14 @@
       const state = loadState();
       const sel = document.getElementById('vendedor-select');
       const prev = sel.value;
-      sel.innerHTML = state.vendedores.map(v => `<option value="${v}">${v}</option>`).join('');
+      sel.innerHTML = state.vendedores.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
       if (prev && state.vendedores.includes(prev)) sel.value = prev;
     }
 
     function crearVendedor() {
       const nombre = document.getElementById('nuevo-vendedor').value.trim();
       if (!nombre) return;
-      const state = loadState();
+      const state = normalizeState(loadState());
       if (!state.vendedores.includes(nombre)) {
         state.vendedores.push(nombre);
         saveState(state);
@@ -127,19 +127,19 @@
       const state = loadState();
       const q = document.getElementById('buscar-prod').value.toLowerCase();
       const filtrados = state.productos.filter(p =>
-        p.id.toLowerCase().includes(q) ||
-        p.nombre.toLowerCase().includes(q) ||
-        p.categoria.toLowerCase().includes(q)
+        String(p.id || '').toLowerCase().includes(q) ||
+        String(p.nombre || '').toLowerCase().includes(q) ||
+        String(p.categoria || '').toLowerCase().includes(q)
       );
       document.getElementById('tabla-prod').innerHTML = filtrados.map(p => `
         <tr>
-          <td>${p.id}</td>
-          <td>${p.nombre}</td>
-          <td>${p.categoria}</td>
+          <td>${escapeHtml(p.id)}</td>
+          <td>${escapeHtml(p.nombre)}</td>
+          <td>${escapeHtml(p.categoria)}</td>
           <td class="${p.stock <= p.min ? 'low-stock' : ''}">${p.stock}</td>
           <td class="text-right">${fmt(p.precio)}</td>
           <td class="text-right">${fmt(p.precio * state.tasa)}</td>
-          <td><button class="sm" onclick="addCart('${p.id}')" ${p.stock <= 0 ? 'disabled' : ''}>+</button></td>
+          <td><button class="sm" onclick="addCart('${escapeHtml(p.id)}')" ${p.stock <= 0 ? 'disabled' : ''}>+</button></td>
         </tr>
       `).join('');
     }
@@ -163,9 +163,9 @@
     function buscarCliente() {
       const c = buscarClientePorCedula(document.getElementById('c-cedula').value);
       if (!c) return alert('Cliente no encontrado.');
-      document.getElementById('c-nombre').value = c.nombre;
-      document.getElementById('c-tel').value = c.telefono;
-      document.getElementById('c-ubi').value = c.ubicacion;
+      document.getElementById('c-nombre').value = c.nombre || '';
+      document.getElementById('c-tel').value = c.telefono || '';
+      document.getElementById('c-ubi').value = c.ubicacion || '';
       document.getElementById('c-notas').value = c.notas || '';
     }
 
@@ -173,8 +173,8 @@
       const cedula = document.getElementById('c-cedula').value.trim().toUpperCase();
       const nombre = document.getElementById('c-nombre').value.trim();
       if (!cedula || !nombre) return alert('Cédula y nombre son obligatorios.');
-      const state = loadState();
-      const idx = state.clientes.findIndex(c => c.cedula.toUpperCase() === cedula);
+      const state = normalizeState(loadState());
+      const idx = state.clientes.findIndex(c => String(c.cedula || '').toUpperCase() === cedula);
       const obj = {
         cedula, nombre,
         telefono: document.getElementById('c-tel').value.trim(),
@@ -210,7 +210,7 @@
         const sub = i.precio * i.cant;
         total += sub;
         return `<tr>
-          <td>${i.nombre}</td>
+          <td>${escapeHtml(i.nombre)}</td>
           <td>${i.cant}</td>
           <td class="text-right">${fmt(sub)}</td>
           <td><button class="danger sm" onclick="delCart(${idx})">x</button></td>
@@ -222,7 +222,13 @@
 
     function enviarACaja() {
       if (!carrito.length) return alert('El carrito está vacío.');
-      const state = loadState();
+      const state = normalizeState(loadState());
+      for (const item of carrito) {
+        const prod = state.productos.find(p => p.id === item.id);
+        if (!prod || prod.stock < item.cant) {
+          return alert(`Stock insuficiente para ${item.nombre}.`);
+        }
+      }
       const total = carrito.reduce((s, i) => s + i.precio * i.cant, 0);
       state.cola.push({
         id: 'PED-' + Date.now().toString().slice(-5),
@@ -234,7 +240,7 @@
           telefono: document.getElementById('c-tel').value.trim(),
           ubicacion: document.getElementById('c-ubi').value.trim()
         },
-        items: carrito,
+        items: carrito.map(i => ({ ...i })),
         totalUsd: total
       });
       saveState(state);
