@@ -18,6 +18,7 @@
         <label>Perfil de vendedor activo</label>
         <select id="vendedor-select" style="margin:0;"></select>
       </div>
+      <button class="danger" onclick="quitarVendedor()">Eliminar perfil</button>
       <div style="display:flex;gap:6px;align-items:end;">
         <input id="nuevo-vendedor" placeholder="Nuevo vendedor" style="margin:0;width:180px;">
         <button class="secondary" onclick="crearVendedor()">+ Perfil</button>
@@ -114,6 +115,16 @@
       document.getElementById('nuevo-vendedor').value = '';
       renderVendedores();
       document.getElementById('vendedor-select').value = nombre;
+    }
+
+    function quitarVendedor() {
+      const nombre = document.getElementById('vendedor-select').value;
+      if (!nombre) return;
+      if (!confirm(`¿Eliminar a "${nombre}" de los perfiles activos? Sus ventas pasadas seguirán en Admin.`)) return;
+      const res = eliminarVendedor(nombre);
+      if (!res.ok) return alert(res.msg);
+      renderVendedores();
+      alert('Vendedor eliminado.');
     }
 
     function renderProductos() {
