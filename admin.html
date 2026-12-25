@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin - Control Total</title>
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <div id="login-root"></div>
@@ -107,10 +107,7 @@
         <div class="card">
           <h2>Tickera (80mm)</h2>
           <div id="ticket-area">
-            <div class="ticket-center"><strong>NOTA DE ENTREGA</strong></div>
-            <div class="ticket-warning">NO DA DERECHO A CRÉDITO FISCAL</div>
             <div id="ticket-body" class="ticket-center" style="color:#555;">Sin ticket activo.</div>
-            <div class="ticket-warning">NO DA DERECHO A CRÉDITO FISCAL</div>
           </div>
           <button class="secondary" style="width:100%;margin-top:10px;" onclick="window.print()">Imprimir Tickera</button>
         </div>
@@ -159,7 +156,7 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
   <script>
     let periodoActual = 'diario';
     let tasaEditando = false;
@@ -313,16 +310,7 @@
       s.ventas.push(venta);
       s.cola.splice(idx, 1);
       saveState(s);
-      document.getElementById('ticket-body').innerHTML = `
-        <div style="text-align:left;color:#000;">
-          <div><strong>Nro:</strong> ${escapeHtml(venta.nro)} | <strong>Vendedor:</strong> ${escapeHtml(venta.vendedor)}</div>
-          <div><strong>Cliente:</strong> ${escapeHtml(venta.cliente?.nombre || '')} (${escapeHtml(venta.cliente?.cedula || '')})</div>
-          <div class="ticket-line"></div>
-          ${(venta.items || []).map(i => `<div>${i.cant}x ${escapeHtml(i.nombre)} — ${fmt(i.precio * i.cant)}</div>`).join('')}
-          <div class="ticket-line"></div>
-          <div><strong>TOTAL: ${fmt(venta.totalUsd)}</strong></div>
-          <div><strong>Pagos:</strong> ${(venta.pagos || []).map(p => `${escapeHtml(p.metodo)} ${fmt(p.monto)}`).join(', ')}</div>
-        </div>`;
+      document.getElementById('ticket-body').innerHTML = buildTicketHtml(venta);
       document.getElementById('adm-panel-cobro').style.display = 'none';
       pedidoAdmId = null;
       pagosAdm = [];
