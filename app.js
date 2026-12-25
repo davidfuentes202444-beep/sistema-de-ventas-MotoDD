@@ -8,11 +8,22 @@ const firebaseConfig = {
   measurementId: "G-CR1Q48ELYZ"
 };
 
-// Contraseñas por rol (cámbialas antes de operar)
 const ROLE_PASSWORDS = {
   vendedor: '1234',
   cajera: '5678',
   admin: '9999'
+};
+
+const NEGOCIO = {
+  nombre: 'MOTO REPUESTOS JESUS DD',
+  rif: 'J-50448098-3',
+  direccion: [
+    'CALLE CAJIGAL DEL VALLE CASA NRO 09',
+    'BARRIO LOS CARDONES SAN ANDRES',
+    'CARACAS DISTRITO CAPITAL',
+    'ZONA POSTAL 1040'
+  ],
+  logo: 'logo.png'
 };
 
 const CATEGORIAS = [
@@ -197,8 +208,7 @@ function buscarClientePorCedula(cedulaInput) {
 }
 
 function agregarProducto(data) {
-  const state = cloneDefault();
-  Object.assign(state, normalizeState(loadState()));
+  const state = normalizeState(loadState());
   if (!data.id || !data.nombre) return { ok: false, msg: 'Código y nombre son obligatorios.' };
   const codigo = data.id.trim().toUpperCase();
   if (state.productos.some(p => String(p.id || '').toUpperCase() === codigo)) {
@@ -215,4 +225,51 @@ function agregarProducto(data) {
   });
   saveState(state);
   return { ok: true };
+}
+
+function buildTicketHtml(v) {
+  const fechaObj = new Date(v.fecha);
+  const fecha = fechaObj.toLocaleDateString('es-VE');
+  const hora = fechaObj.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+  const dirHtml = NEGOCIO.direccion.map(line => escapeHtml(line)).join('<br>');
+
+  return `
+    <div style="text-align:left;color:#000;">
+      <img src="${escapeHtml(NEGOCIO.logo)}" alt="${escapeHtml(NEGOCIO.nombre)}" class="ticket-logo">
+      <div class="ticket-center">
+        <div class="ticket-bold">${escapeHtml(NEGOCIO.nombre)}</div>
+        <div>RIF: ${escapeHtml(NEGOCIO.rif)}</div>
+        <div style="font-size:10px;margin-top:2px;">${dirHtml}</div>
+      </div>
+      <div class="ticket-line"></div>
+      <div>C.I./RIF: ${escapeHtml(v.cliente?.cedula || 'CONTADO')}</div>
+      <div>CLIENTE: ${escapeHtml(v.cliente?.nombre || 'CONSUMIDOR FINAL')}</div>
+      <div>Vendedor: ${escapeHtml(v.vendedor || '')}</div>
+      <div class="ticket-row"><span>Nro.: ${escapeHtml(v.nro)}</span></div>
+      <div class="ticket-row">
+        <span>FECHA: ${escapeHtml(fecha)}</span>
+        <span>HORA: ${escapeHtml(hora)}</span>
+      </div>
+      <div class="ticket-line"></div>
+      ${(v.items || []).map(i => `
+        <div class="ticket-row">
+          <span>${i.cant}x ${escapeHtml(i.nombre)}</span>
+          <span>${fmt(i.precio * i.cant)}</span>
+        </div>
+      `).join('')}
+      <div class="ticket-line"></div>
+      <div class="ticket-total">
+        <span>TOTAL</span>
+        <span>${fmt(v.totalUsd)}</span>
+      </div>
+      ${(v.pagos || []).map(p => `
+        <div class="ticket-row">
+          <span>${escapeHtml(p.metodo)}</span>
+          <span>${fmt(p.monto)}</span>
+        </div>
+      `).join('')}
+      <div class="ticket-line"></div>
+      <div class="ticket-small-note">no da derecho a crédito fiscal</div>
+    </div>
+  `;
 }
