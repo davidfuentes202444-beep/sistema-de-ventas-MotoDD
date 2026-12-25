@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cajera - POS</title>
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <div id="login-root"></div>
@@ -65,10 +65,7 @@
           <div class="card">
             <h2>Vista Previa Tickera (80mm)</h2>
             <div id="ticket-area">
-              <div class="ticket-center"><strong>NOTA DE ENTREGA</strong></div>
-              <div class="ticket-warning">NO DA DERECHO A CRÉDITO FISCAL</div>
               <div id="ticket-body" class="ticket-center" style="color:#555;">Cobra un pedido para generar el ticket.</div>
-              <div class="ticket-warning">NO DA DERECHO A CRÉDITO FISCAL</div>
             </div>
             <button class="secondary" style="width:100%;margin-top:10px;" onclick="window.print()">Imprimir Tickera</button>
           </div>
@@ -94,7 +91,7 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
   <script>
     let pedidoActualId = null;
     let pagos = [];
@@ -186,22 +183,7 @@
     }
 
     function renderTicket(v) {
-      const f = new Date(v.fecha).toLocaleString('es-VE');
-      document.getElementById('ticket-body').innerHTML = `
-        <div style="text-align:left;color:#000;">
-          <div><strong>Nro:</strong> ${escapeHtml(v.nro)} | <strong>Fecha:</strong> ${escapeHtml(f)}</div>
-          <div><strong>Vendedor:</strong> ${escapeHtml(v.vendedor)}</div>
-          <div><strong>Cliente:</strong> ${escapeHtml(v.cliente?.nombre || '')}</div>
-          <div><strong>Cédula:</strong> ${escapeHtml(v.cliente?.cedula || '')}</div>
-          <div class="ticket-line"></div>
-          ${(v.items || []).map(i => `<div>${i.cant}x ${escapeHtml(i.nombre)} — ${fmt(i.precio * i.cant)}</div>`).join('')}
-          <div class="ticket-line"></div>
-          <div style="font-size:14px;"><strong>TOTAL: ${fmt(v.totalUsd)}</strong></div>
-          <div class="ticket-line"></div>
-          <div><strong>Pagos:</strong></div>
-          ${(v.pagos || []).map(p => `<div>- ${escapeHtml(p.metodo)}: ${fmt(p.monto)}</div>`).join('')}
-        </div>
-      `;
+      document.getElementById('ticket-body').innerHTML = buildTicketHtml(v);
     }
 
     function renderCierre() {
