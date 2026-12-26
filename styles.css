@@ -125,12 +125,11 @@ th { background: #f8fafc; color: var(--muted); font-weight: 700; }
 .ticket-logo {
   display: block;
   width: auto;
-  max-width: 24mm;
-  max-height: 16mm;
+  max-width: 36mm;
+  max-height: 22mm;
   height: auto;
   margin: 0 auto 4px;
   object-fit: contain;
-  filter: invert(1) grayscale(100%) contrast(240%);
 }
 .ticket-center { text-align: center; }
 .ticket-bold { font-weight: 900; }
