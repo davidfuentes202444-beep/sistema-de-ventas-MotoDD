@@ -113,8 +113,13 @@
     if (!exigirAccesoPerfil('cajera')) throw new Error('Sin acceso');
 
     const FIREBASE_CONFIG = {
-      apiKey: "TU_API_KEY", authDomain: "TU_PROYECTO.firebaseapp.com", projectId: "TU_PROYECTO",
-      storageBucket: "TU_PROYECTO.appspot.com", messagingSenderId: "TU_SENDER_ID", appId: "TU_APP_ID"
+      apiKey: "AIzaSyAX1cITerUE-NMopEtxIG5jWxL5eFlM_lg",
+      authDomain: "base-de-datos-motodd-ventas.firebaseapp.com",
+      projectId: "base-de-datos-motodd-ventas",
+      storageBucket: "base-de-datos-motodd-ventas.firebasestorage.app",
+      messagingSenderId: "339407010189",
+      appId: "1:339407010189:web:cf46bc787d4794ea6da5c4",
+      measurementId: "G-CR1Q48ELYZ"
     };
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.firestore();
