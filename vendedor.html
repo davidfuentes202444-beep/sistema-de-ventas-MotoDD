@@ -13,19 +13,38 @@
       <span>RIF: J-50448098-3 · Tel: 0424-2480971 · Solo Bs.</span>
     </div>
     <div class="topbar-actions">
-      <div class="tasa-pill">
-        <label for="tasa-bcv">Tasa BCV</label>
-        <input id="tasa-bcv" type="number" step="0.01" value="50.00" onchange="renderPedido()">
-      </div>
+      <div class="tasa-pill">Tasa BCV (solo lectura): <strong id="tasa-lectura">50.00</strong></div>
       <a href="manual.html" class="btn-manual-link">Manual</a>
+      <button type="button" class="btn btn-ghost" onclick="cerrarSesionPerfil('vendedor')">Salir</button>
     </div>
   </header>
 
   <main class="container">
     <section class="card">
+      <h3 style="margin:0 0 8px;">Agregar / Reponer Producto</h3>
+      <form id="form-prod-vend" onsubmit="guardarProductoVendedor(event)" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin-bottom:12px;">
+        <div class="autocomplete-wrap" style="grid-column:span 2;">
+          <input id="v-nombre" class="campo" style="margin:0;" type="text" placeholder="Nombre del repuesto..." autocomplete="off" oninput="autocompletarProd()" required>
+          <div id="v-sugerencias" class="autocomplete-list"></div>
+        </div>
+        <input id="v-codigo" class="campo" style="margin:0;" type="text" placeholder="Código (auto)">
+        <select id="v-categoria" class="campo" style="margin:0;">
+          <option value="Universal">Universal</option>
+          <option value="Motor">Motor</option>
+          <option value="Frenos">Frenos</option>
+          <option value="Eléctrico">Eléctrico</option>
+          <option value="Transmisión">Transmisión</option>
+          <option value="Aceites">Aceites</option>
+          <option value="Cauchos">Cauchos</option>
+        </select>
+        <input id="v-stock" class="campo" style="margin:0;" type="number" min="0" value="1" required>
+        <input id="v-precio" class="campo" style="margin:0;" type="number" step="0.01" min="0" placeholder="Precio Bs." required>
+        <button type="submit" class="btn btn-ok">Guardar</button>
+      </form>
+
       <div class="pos-filtros">
-        <input id="buscar-producto" type="search" placeholder="Buscar producto, código o moto..." oninput="renderProductos()">
-        <select id="filtro-categoria" onchange="renderProductos()">
+        <input id="buscar-prod" type="search" placeholder="Buscar producto, código o moto..." oninput="renderProductos()">
+        <select id="filtro-cat" onchange="renderProductos()">
           <option value="">Todas las categorías</option>
           <option value="Universal">Universal</option>
           <option value="Motor">Motor</option>
@@ -36,90 +55,154 @@
           <option value="Cauchos">Cauchos</option>
         </select>
       </div>
+
       <table>
-        <thead>
-          <tr>
-            <th>Producto</th>
-            <th>Categoría</th>
-            <th>Stock</th>
-            <th>Precio (Bs.)</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="tbody-productos"></tbody>
+        <thead><tr><th>Producto</th><th>Categoría</th><th>Stock</th><th>Precio Bs.</th><th></th></tr></thead>
+        <tbody id="tbody-prod"></tbody>
       </table>
     </section>
 
     <aside class="card">
-      <h3 style="margin:0 0 8px;">Pedido para Caja (Bs.)</h3>
-      <input id="cliente-nombre" class="campo" type="text" placeholder="Cliente / Consumidor Final">
-      <input id="cliente-cedula" class="campo" type="text" placeholder="C.I. / RIF">
+      <h3 style="margin:0 0 8px;">Pedido para Caja (sin cobrar)</h3>
+      <input id="cedula-buscar" class="campo" type="text" placeholder="Cédula/RIF + Enter" onkeydown="onEnterCedula(event)">
+      <div id="cliente-info" style="font-size:12px; color:var(--muted); margin-bottom:8px;">Cliente: CONTADO</div>
+
       <table>
-        <thead>
-          <tr><th>Ítem</th><th>Cant.</th><th>Subtotal</th><th></th></tr>
-        </thead>
+        <thead><tr><th>Ítem</th><th>Cant.</th><th>Subtotal</th><th></th></tr></thead>
         <tbody id="tbody-pedido"></tbody>
       </table>
       <div class="total-bs" id="total-pedido">TOTAL: Bs. 0,00</div>
       <div style="display:flex; gap:8px;">
-        <button type="button" class="btn btn-ok" style="flex:1;" onclick="enviarACaja()">Enviar a Caja</button>
+        <button type="button" class="btn btn-ok" style="flex:1;" onclick="enviarPedidoCaja()">Enviar a Caja</button>
         <button type="button" class="btn btn-ghost" onclick="pedido=[]; renderPedido();">Limpiar</button>
       </div>
     </aside>
   </main>
 
+  <div id="modal-cliente" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 style="margin:0 0 8px;">Registrar Cliente</h3>
+      <input id="m-cedula" class="campo" type="text" readonly>
+      <input id="m-nombre" class="campo" type="text" placeholder="Nombre completo o razón social" required>
+      <input id="m-telefono" class="campo" type="text" placeholder="Teléfono">
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-ok" style="flex:1;" onclick="guardarClienteModal()">Guardar Cliente</button>
+        <button type="button" class="btn btn-ghost" onclick="cerrarModalCliente()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="auth.js"></script>
   <script>
+    if (!exigirAccesoPerfil('vendedor')) throw new Error('Sin acceso');
+
     const FIREBASE_CONFIG = {
-      apiKey: "TU_API_KEY",
-      authDomain: "TU_PROYECTO.firebaseapp.com",
-      projectId: "TU_PROYECTO",
-      storageBucket: "TU_PROYECTO.appspot.com",
-      messagingSenderId: "TU_SENDER_ID",
-      appId: "TU_APP_ID"
+      apiKey: "TU_API_KEY", authDomain: "TU_PROYECTO.firebaseapp.com", projectId: "TU_PROYECTO",
+      storageBucket: "TU_PROYECTO.appspot.com", messagingSenderId: "TU_SENDER_ID", appId: "TU_APP_ID"
     };
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.firestore();
 
+    let tasaBcv = 50;
     let productos = [];
     let pedido = [];
+    let clienteActual = { cedula: 'CONTADO', nombre: 'CONSUMIDOR FINAL', telefono: '' };
+    let editProdId = null;
 
-    function escapeHtml(s) {
-      return String(s || '').replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
-    }
-    function fmtBs(n) {
-      return 'Bs. ' + Number(n || 0).toLocaleString('es-VE', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
-    }
-    function getTasa() {
-      return Number(document.getElementById('tasa-bcv').value || 1);
-    }
+    const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const fmt = n => 'Bs. ' + Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    db.collection('config').doc('tasa_bcv').onSnapshot(doc => {
+      if (doc.exists && Number(doc.data().valor) > 0) {
+        tasaBcv = Number(doc.data().valor);
+        document.getElementById('tasa-lectura').textContent = tasaBcv.toFixed(2);
+        renderProductos();
+        renderPedido();
+      }
+    });
+
+    db.collection('productos').onSnapshot(snap => {
+      productos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderProductos();
+    });
+
     function precioBs(p) {
-      return p.precioBs != null ? Number(p.precioBs) : Number(p.precio || 0) * getTasa();
+      return p.precioBs != null ? Number(p.precioBs) : Number(p.precio || 0) * tasaBcv;
+    }
+
+    function codigoUnico(cat) {
+      const pref = { Universal:'UNI', Motor:'MOT', Frenos:'FRE', Eléctrico:'ELE', Transmisión:'TRA', Aceites:'ACE', Cauchos:'CAU' }[cat] || 'REP';
+      const used = new Set(productos.map(p => String(p.codigo || '').toUpperCase()));
+      let c = '';
+      do { c = `MRJDD-${pref}-${Math.floor(1000 + Math.random() * 9000)}`; } while (used.has(c));
+      return c;
+    }
+
+    function autocompletarProd() {
+      const q = norm(document.getElementById('v-nombre').value);
+      const box = document.getElementById('v-sugerencias');
+      if (!q) return box.classList.remove('show');
+      const matches = productos.filter(p => norm(p.nombre).includes(q) || norm(p.codigo).includes(q)).slice(0, 7);
+      if (!matches.length) return box.classList.remove('show');
+      box.innerHTML = matches.map(p => `
+        <div class="autocomplete-item" onclick="cargarProd('${p.id}')">
+          <span><strong>${esc(p.nombre)}</strong> (${esc(p.codigo || '')})</span>
+          <span>${fmt(precioBs(p))} · Stock: ${Number(p.stock || 0)}</span>
+        </div>
+      `).join('');
+      box.classList.add('show');
+    }
+
+    function cargarProd(id) {
+      const p = productos.find(x => x.id === id);
+      if (!p) return;
+      editProdId = p.id;
+      document.getElementById('v-nombre').value = p.nombre || '';
+      document.getElementById('v-codigo').value = p.codigo || '';
+      document.getElementById('v-categoria').value = p.categoria || 'Universal';
+      document.getElementById('v-stock').value = Number(p.stock || 0);
+      document.getElementById('v-precio').value = precioBs(p).toFixed(2);
+      document.getElementById('v-sugerencias').classList.remove('show');
+    }
+
+    async function guardarProductoVendedor(e) {
+      e.preventDefault();
+      const cat = document.getElementById('v-categoria').value || 'Universal';
+      const codigo = (document.getElementById('v-codigo').value.trim() || codigoUnico(cat)).toUpperCase();
+      const data = {
+        nombre: document.getElementById('v-nombre').value.trim(),
+        codigo,
+        categoria: cat,
+        stock: Number(document.getElementById('v-stock').value || 0),
+        precioBs: Number(document.getElementById('v-precio').value || 0)
+      };
+      if (editProdId) await db.collection('productos').doc(editProdId).update(data);
+      else await db.collection('productos').add(data);
+      editProdId = null;
+      e.target.reset();
+      alert(`Producto guardado (${codigo}).`);
     }
 
     function renderProductos() {
-      const q = (document.getElementById('buscar-producto').value || '').toLowerCase().trim();
-      const cat = document.getElementById('filtro-categoria').value;
+      const q = norm(document.getElementById('buscar-prod').value);
+      const cat = document.getElementById('filtro-cat').value;
       const lista = productos.filter(p => {
         const c = p.categoria || 'Universal';
-        const txt = `${p.nombre || ''} ${p.codigo || ''} ${p.modelo || ''} ${c}`.toLowerCase();
+        const txt = norm(`${p.nombre || ''} ${p.codigo || ''} ${c}`);
         return (!q || txt.includes(q)) && (!cat || c === cat);
       });
-      document.getElementById('tbody-productos').innerHTML = lista.length ? lista.map(p => `
+      document.getElementById('tbody-prod').innerHTML = lista.map(p => `
         <tr>
-          <td><strong>${escapeHtml(p.nombre)}</strong><br><small style="color:#64748b;">${escapeHtml(p.codigo || '')} ${escapeHtml(p.modelo || '')}</small></td>
-          <td><span class="badge">${escapeHtml(p.categoria || 'Universal')}</span></td>
+          <td><strong>${esc(p.nombre)}</strong><br><small style="color:#64748b;">${esc(p.codigo || '')}</small></td>
+          <td><span class="badge">${esc(p.categoria || 'Universal')}</span></td>
           <td>${Number(p.stock || 0)}</td>
-          <td><strong>${fmtBs(precioBs(p))}</strong></td>
+          <td><strong>${fmt(precioBs(p))}</strong></td>
           <td><button type="button" class="btn btn-ok" onclick="agregarPedido('${p.id}')">Agregar</button></td>
         </tr>
-      `).join('') : '<tr><td colspan="5">Sin productos.</td></tr>';
+      `).join('');
     }
 
     function agregarPedido(id) {
@@ -136,38 +219,61 @@
       document.getElementById('tbody-pedido').innerHTML = pedido.map(i => {
         const sub = i.precioBs * i.cant;
         total += sub;
-        return `<tr><td>${escapeHtml(i.nombre)}</td><td>${i.cant}</td><td>${fmtBs(sub)}</td><td><button type="button" class="btn btn-danger" onclick="pedido=pedido.filter(x=>x.id!=='${i.id}'); renderPedido();">✕</button></td></tr>`;
+        return `<tr><td>${esc(i.nombre)}</td><td>${i.cant}</td><td>${fmt(sub)}</td><td><button type="button" class="btn btn-danger" onclick="pedido=pedido.filter(x=>x.id!=='${i.id}'); renderPedido();">✕</button></td></tr>`;
       }).join('');
-      document.getElementById('total-pedido').textContent = `TOTAL: ${fmtBs(total)}`;
+      document.getElementById('total-pedido').textContent = `TOTAL: ${fmt(total)}`;
     }
 
-    async function enviarACaja() {
-      if (!pedido.length) return alert('Agrega al menos un producto.');
+    async function onEnterCedula(e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const cedula = e.target.value.trim().toUpperCase();
+      if (!cedula) return;
+      const snap = await db.collection('clientes').where('cedula', '==', cedula).limit(1).get();
+      if (!snap.empty) {
+        clienteActual = snap.docs[0].data();
+        document.getElementById('cliente-info').textContent = `Cliente: ${clienteActual.nombre} (${clienteActual.cedula})`;
+      } else {
+        document.getElementById('m-cedula').value = cedula;
+        document.getElementById('m-nombre').value = '';
+        document.getElementById('m-telefono').value = '';
+        document.getElementById('modal-cliente').classList.add('show');
+      }
+    }
+
+    function cerrarModalCliente() { document.getElementById('modal-cliente').classList.remove('show'); }
+
+    async function guardarClienteModal() {
+      const nombre = document.getElementById('m-nombre').value.trim().toUpperCase();
+      const cedula = document.getElementById('m-cedula').value.trim().toUpperCase();
+      const telefono = document.getElementById('m-telefono').value.trim();
+      if (!nombre) return alert('Ingresa el nombre.');
+      clienteActual = { cedula, nombre, telefono };
+      await db.collection('clientes').doc(cedula).set(clienteActual, { merge: true });
+      document.getElementById('cliente-info').textContent = `Cliente: ${nombre} (${cedula})`;
+      cerrarModalCliente();
+    }
+
+    async function enviarPedidoCaja() {
+      if (!pedido.length) return alert('Agrega productos al pedido.');
       const totalBs = pedido.reduce((a, i) => a + i.precioBs * i.cant, 0);
       await db.collection('pedidos_caja').add({
-        moneda: 'VES',
-        tasaBcv: getTasa(),
-        cliente: {
-          nombre: document.getElementById('cliente-nombre').value.trim() || 'CONSUMIDOR FINAL',
-          cedula: document.getElementById('cliente-cedula').value.trim() || 'CONTADO'
-        },
+        nro: 'P-' + Date.now().toString().slice(-6),
+        vendedor: 'VENDEDOR',
+        cliente: clienteActual,
         items: pedido,
         totalBs,
+        tasaBcv,
         estado: 'pendiente',
         fecha: new Date().toISOString()
       });
       pedido = [];
-      document.getElementById('cliente-nombre').value = '';
-      document.getElementById('cliente-cedula').value = '';
+      clienteActual = { cedula: 'CONTADO', nombre: 'CONSUMIDOR FINAL', telefono: '' };
+      document.getElementById('cedula-buscar').value = '';
+      document.getElementById('cliente-info').textContent = 'Cliente: CONTADO';
       renderPedido();
-      alert('Pedido enviado a caja en Bs.');
+      alert('Pedido enviado a Cajera.');
     }
-
-    db.collection('productos').onSnapshot(snap => {
-      productos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      renderProductos();
-    });
-    renderPedido();
   </script>
 </body>
 </html>
