@@ -10,7 +10,7 @@
   <header class="topbar">
     <div class="topbar-title">
       <strong>Cajera · Moto Repuestos Jesús DD</strong>
-      <span>RIF: J-50448098-3 · Tel: 0424-2480971 · Solo Bs.</span>
+      <span>RIF: J-50448098-3 · Tel: 0424-2480971 · Precios en Bs. · Cobro Bs. y Divisa</span>
     </div>
     <div class="topbar-actions">
       <div class="tasa-pill">
@@ -68,16 +68,24 @@
     </section>
 
     <aside class="card">
-      <h3 style="margin:0 0 8px;">Sistema de Cobro (Bs.)</h3>
+      <h3 style="margin:0 0 8px;">Sistema de Cobro (Bs. / Divisa)</h3>
       <input id="c-cedula" class="campo" type="text" placeholder="Cédula/RIF + Enter" onkeydown="onEnterCedula(event)">
       <input id="c-cliente" class="campo" type="text" value="CONSUMIDOR FINAL" placeholder="Cliente">
-      <select id="c-metodo" class="campo">
-        <option value="Pago Móvil">Pago Móvil</option>
-        <option value="Efectivo Bs.">Efectivo Bs.</option>
-        <option value="Punto de Venta">Punto de Venta</option>
-        <option value="Transferencia Bs.">Transferencia Bs.</option>
+      <select id="c-metodo" class="campo" onchange="actualizarEtiquetaMonto()">
+        <optgroup label="Bolívares (Bs.)">
+          <option value="Pago Móvil" data-moneda="BS">Pago Móvil (Bs.)</option>
+          <option value="Efectivo Bs." data-moneda="BS">Efectivo Bs.</option>
+          <option value="Punto de Venta" data-moneda="BS">Punto de Venta (Bs.)</option>
+          <option value="Transferencia Bs." data-moneda="BS">Transferencia Bs.</option>
+        </optgroup>
+        <optgroup label="Divisa (USD)">
+          <option value="Efectivo Divisa (USD)" data-moneda="USD">Efectivo Divisa (USD)</option>
+          <option value="Zelle (USD)" data-moneda="USD">Zelle (USD)</option>
+          <option value="Binance / USDT" data-moneda="USD">Binance / USDT (USD)</option>
+        </optgroup>
       </select>
-      <input id="c-monto-recibido" class="campo" type="number" step="0.01" placeholder="Monto recibido Bs. (opcional para vuelto)" oninput="calcVuelto()">
+      <input id="c-monto-recibido" class="campo" type="number" step="0.01" placeholder="Monto recibido en Bs. (opcional)" oninput="calcVuelto()">
+      <div id="c-eq-ref" style="font-size:12px; color:var(--muted); margin-bottom:4px;">Ref. total: $ 0,00</div>
       <div id="c-vuelto" style="font-size:13px; font-weight:700; margin-bottom:8px;">Vuelto: Bs. 0,00</div>
 
       <table>
@@ -136,6 +144,21 @@
     const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     const fmt = n => 'Bs. ' + Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtUsd = n => '$ ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function monedaMetodoActual() {
+      const sel = document.getElementById('c-metodo');
+      const opt = sel.options[sel.selectedIndex];
+      return opt?.dataset?.moneda || 'BS';
+    }
+
+    function actualizarEtiquetaMonto() {
+      const esUsd = monedaMetodoActual() === 'USD';
+      document.getElementById('c-monto-recibido').placeholder = esUsd
+        ? 'Monto recibido en USD (opcional para vuelto)'
+        : 'Monto recibido en Bs. (opcional para vuelto)';
+      calcVuelto();
+    }
 
     db.collection('config').doc('tasa_bcv').onSnapshot(doc => {
       if (doc.exists && Number(doc.data().valor) > 0) {
@@ -280,8 +303,12 @@
       renderCobro();
     }
 
+    function totalUsdCobro() {
+      return itemsCobro.reduce((a, i) => a + Number(i.precioUsd || 0) * Number(i.cant || 1), 0);
+    }
+
     function totalCobro() {
-      return itemsCobro.reduce((a, i) => a + Number(i.precioUsd || 0) * tasaBcv * Number(i.cant || 1), 0);
+      return totalUsdCobro() * tasaBcv;
     }
 
     function renderCobro() {
@@ -293,14 +320,42 @@
         frag.appendChild(tr);
       });
       document.getElementById('tbody-cobro').replaceChildren(frag);
-      document.getElementById('total-cobro').textContent = `TOTAL: ${fmt(totalCobro())}`;
+      const totBs = totalCobro();
+      const totUsd = totalUsdCobro();
+      document.getElementById('total-cobro').textContent = `TOTAL: ${fmt(totBs)}`;
+      document.getElementById('c-eq-ref').textContent = `Ref. total: ${fmtUsd(totUsd)} (Tasa ${tasaBcv.toFixed(2)})`;
       calcVuelto();
     }
 
     function calcVuelto() {
       const rec = Number(document.getElementById('c-monto-recibido').value || 0);
-      const dif = rec > 0 ? Math.max(0, rec - totalCobro()) : 0;
-      document.getElementById('c-vuelto').textContent = `Vuelto: ${fmt(dif)}`;
+      const totBs = totalCobro();
+      const totUsd = totalUsdCobro();
+      const el = document.getElementById('c-vuelto');
+      if (rec <= 0) {
+        el.style.color = 'var(--ink)';
+        el.textContent = 'Vuelto: Bs. 0,00';
+        return;
+      }
+      if (monedaMetodoActual() === 'USD') {
+        const difUsd = rec - totUsd;
+        if (difUsd < 0) {
+          el.style.color = 'var(--danger)';
+          el.textContent = `Faltan: ${fmtUsd(Math.abs(difUsd))} (${fmt(Math.abs(difUsd) * tasaBcv)})`;
+        } else {
+          el.style.color = 'var(--ok)';
+          el.textContent = `Vuelto: ${fmt(difUsd * tasaBcv)} (${fmtUsd(difUsd)})`;
+        }
+      } else {
+        const difBs = rec - totBs;
+        if (difBs < 0) {
+          el.style.color = 'var(--danger)';
+          el.textContent = `Faltan: ${fmt(Math.abs(difBs))}`;
+        } else {
+          el.style.color = 'var(--ok)';
+          el.textContent = `Vuelto: ${fmt(difBs)}`;
+        }
+      }
     }
 
     async function onEnterCedula(e) {
@@ -342,6 +397,71 @@
       cerrarModal();
     }
 
+    function imprimirTicket80mm(htmlInterno) {
+      const old = document.getElementById('frame-ticket-80mm');
+      if (old) old.remove();
+
+      const iframe = document.createElement('iframe');
+      iframe.id = 'frame-ticket-80mm';
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
+
+      const logoUrl = new URL('logo.png', location.href).href;
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      doc.write(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: 80mm auto; margin: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 80mm;
+    background: #fff;
+    color: #000;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.22;
+  }
+  .wrap { width: 76mm; margin: 0; padding: 1mm 2mm 0 2mm; }
+  .ticket-logo { display: block; width: 100%; max-width: 68mm; height: auto; margin: 0 auto 4px; filter: grayscale(100%) contrast(220%); }
+  .ticket-center { text-align: center; }
+  .ticket-bold { font-weight: 900; }
+  .ticket-line { border-top: 1px dashed #000; margin: 5px 0; }
+  .ticket-row { display: flex; justify-content: space-between; gap: 4px; }
+  .ticket-total { display: flex; justify-content: space-between; font-size: 14px; font-weight: 900; margin: 3px 0; }
+  .ticket-small-note { text-align: center; font-size: 10px; margin-top: 6px; text-transform: uppercase; }
+</style>
+</head>
+<body>
+  <div class="wrap">${htmlInterno.replace(/src="logo\.png"/g, `src="${logoUrl}"`)}</div>
+</body>
+</html>`);
+      doc.close();
+
+      const disparar = () => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        setTimeout(() => iframe.remove(), 1500);
+      };
+
+      const img = doc.querySelector('img');
+      if (img && !img.complete) {
+        img.onload = disparar;
+        img.onerror = disparar;
+      } else {
+        setTimeout(disparar, 120);
+      }
+    }
+
     async function cobrarPedido() {
       if (!itemsCobro.length) return alert('No hay ítems para cobrar.');
       const itemsSnap = itemsCobro.map(i => ({
@@ -352,7 +472,13 @@
         precioBs: Number(i.precioUsd || 0) * tasaBcv
       }));
       const totalBs = itemsSnap.reduce((a, i) => a + i.precioBs * i.cant, 0);
+      const totalUsd = itemsSnap.reduce((a, i) => a + i.precioUsd * i.cant, 0);
       const metodo = document.getElementById('c-metodo').value;
+      const moneda = monedaMetodoActual();
+      const recibidoRaw = Number(document.getElementById('c-monto-recibido').value || 0);
+      const recibidoBs = recibidoRaw > 0 ? (moneda === 'USD' ? recibidoRaw * tasaBcv : recibidoRaw) : totalBs;
+      const vueltoBs = recibidoRaw > 0 ? Math.max(0, recibidoBs - totalBs) : 0;
+
       const venta = {
         nro: 'N-' + Date.now().toString().slice(-6),
         fecha: new Date().toISOString(),
@@ -362,8 +488,9 @@
           nombre: document.getElementById('c-cliente').value.trim().toUpperCase() || 'CONSUMIDOR FINAL'
         },
         items: itemsSnap,
-        pagos: [{ metodo, montoBs: totalBs }],
+        pagos: [{ metodo, moneda, montoBs: totalBs, montoUsd: totalUsd, recibidoBs, vueltoBs }],
         totalBs,
+        totalUsd,
         tasaBcv
       };
 
@@ -371,9 +498,9 @@
       if (pedidoActivoId) await db.collection('pedidos_caja').doc(pedidoActivoId).update({ estado: 'cobrado' });
 
       const fObj = new Date(venta.fecha);
-      document.getElementById('ticket-body').innerHTML = `
+      const htmlTicket = `
         <div style="text-align:left;color:#000;">
-          <img src="logo.png" alt="Moto Repuestos Jesus DD" class="ticket-logo">
+          <img src="logo.png" alt="Moto Repuestos Jesus DD" class="ticket-logo" onerror="this.style.display='none'">
           <div class="ticket-center">
             <div class="ticket-bold">MOTO REPUESTOS JESUS DD</div>
             <div>RIF: J-50448098-3</div>
@@ -392,12 +519,16 @@
           ${venta.items.map(i => `<div class="ticket-row"><span>${i.cant}x ${esc(i.nombre)}</span><span>${fmt(i.precioBs * i.cant)}</span></div>`).join('')}
           <div class="ticket-line"></div>
           <div class="ticket-total"><span>TOTAL</span><span>${fmt(venta.totalBs)}</span></div>
-          ${venta.pagos.map(p => `<div class="ticket-row"><span>${esc(p.metodo)}</span><span>${fmt(p.montoBs)}</span></div>`).join('')}
+          <div class="ticket-row"><span>Ref. Divisa (BCV ${tasaBcv.toFixed(2)})</span><span>${fmtUsd(venta.totalUsd)}</span></div>
+          ${venta.pagos.map(p => `<div class="ticket-row"><span>${esc(p.metodo)}</span><span>${p.moneda === 'USD' ? fmtUsd(p.montoUsd) : fmt(p.montoBs)}</span></div>`).join('')}
+          ${vueltoBs > 0 ? `<div class="ticket-row"><span>VUELTO</span><span>${fmt(vueltoBs)}</span></div>` : ''}
           <div class="ticket-line"></div>
           <div class="ticket-small-note">no da derecho a crédito fiscal</div>
         </div>
       `;
-      window.print();
+
+      document.getElementById('ticket-body').innerHTML = htmlTicket;
+      imprimirTicket80mm(htmlTicket);
 
       pedidoActivoId = null;
       itemsCobro = [];
