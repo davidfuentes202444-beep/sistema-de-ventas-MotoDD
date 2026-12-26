@@ -29,7 +29,7 @@
       </div>
 
       <div class="pos-filtros">
-        <input id="f-texto" type="search" placeholder="Buscar por Nro, cliente o cédula..." oninput="renderVentas()">
+        <input id="f-texto" type="search" placeholder="Buscar por Nro, cliente o cédula..." oninput="programarVentas()">
         <select id="f-metodo" onchange="renderVentas()">
           <option value="">Todos los métodos</option>
           <option value="Pago Móvil">Pago Móvil</option>
@@ -60,6 +60,7 @@
     const db = firebase.firestore();
 
     let ventas = [];
+    let tVentas = null;
     const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     const fmt = n => 'Bs. ' + Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -69,19 +70,20 @@
     db.collection('pedidos_caja').where('estado', '==', 'pendiente').onSnapshot(snap => {
       document.getElementById('kpi-pendientes').textContent = snap.size;
     });
-    db.collection('ventas').orderBy('fecha', 'desc').onSnapshot(snap => {
-      ventas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    db.collection('ventas').orderBy('fecha', 'desc').limit(300).onSnapshot(snap => {
+      ventas = snap.docs.map(d => {
+        const x = d.data();
+        return { id: d.id, ...x, _busqueda: `${x.nro || ''} ${x.cliente?.nombre || ''} ${x.cliente?.cedula || ''}`.toLowerCase() };
+      });
       renderVentas();
     });
+
+    function programarVentas() { clearTimeout(tVentas); tVentas = setTimeout(renderVentas, 120); }
 
     function filtrarVentas() {
       const q = (document.getElementById('f-texto').value || '').toLowerCase().trim();
       const m = document.getElementById('f-metodo').value;
-      return ventas.filter(v => {
-        const metodo = v.pagos?.[0]?.metodo || '';
-        const txt = `${v.nro || ''} ${v.cliente?.nombre || ''} ${v.cliente?.cedula || ''}`.toLowerCase();
-        return (!q || txt.includes(q)) && (!m || metodo === m);
-      });
+      return ventas.filter(v => (!m || (v.pagos?.[0]?.metodo || '') === m) && (!q || v._busqueda.includes(q)));
     }
 
     function renderVentas() {
@@ -89,15 +91,20 @@
       const total = lista.reduce((a, v) => a + Number(v.totalBs || 0), 0);
       document.getElementById('kpi-cant').textContent = lista.length;
       document.getElementById('kpi-total').textContent = fmt(total);
-      document.getElementById('tbody-ventas').innerHTML = lista.map(v => `
-        <tr>
+
+      const frag = document.createDocumentFragment();
+      lista.slice(0, 150).forEach(v => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
           <td><strong>${esc(v.nro || v.id)}</strong></td>
           <td>${esc(new Date(v.fecha || Date.now()).toLocaleString('es-VE'))}</td>
           <td>${esc(v.cliente?.nombre || 'CONTADO')} (${esc(v.cliente?.cedula || '')})</td>
           <td><span class="badge">${esc(v.pagos?.[0]?.metodo || '—')}</span></td>
           <td><strong>${fmt(v.totalBs)}</strong></td>
-        </tr>
-      `).join('');
+        `;
+        frag.appendChild(tr);
+      });
+      document.getElementById('tbody-ventas').replaceChildren(frag);
     }
 
     function exportarCsv() {
