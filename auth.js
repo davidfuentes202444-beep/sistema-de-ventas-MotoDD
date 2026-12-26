@@ -1,7 +1,7 @@
 const CLAVES_PERFILES = {
-  vendedor: 'VEND-2026',
-  cajera: 'CAJA-2026',
-  admin: 'ADMIN-2026'
+  vendedor: '1234',
+  cajera: '5678',
+  admin: '9101'
 };
 
 function exigirAccesoPerfil(perfil) {
