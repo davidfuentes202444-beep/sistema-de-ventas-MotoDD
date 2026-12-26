@@ -3,400 +3,420 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin - Control Total</title>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <title>Admin · Moto Repuestos Jesús DD</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div id="login-root"></div>
-
-  <div id="app-content" style="display:none;">
-    <div class="topbar">
-      <h1>Panel Administrador <span class="badge">Control Total</span></h1>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span id="estado-sync" style="font-size:0.85rem;color:#d1d5db;">Conectando...</span>
-        <button class="secondary sm" onclick="cerrarSesionRol('admin')">Bloquear</button>
-      </div>
+  <header class="topbar">
+    <div class="topbar-title">
+      <strong>Admin · Moto Repuestos Jesús DD</strong>
+      <span>RIF: J-50448098-3 · Tel: 0424-2480971 · Solo Bs.</span>
     </div>
-
-    <div class="container">
-      <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-        <h2 style="border:none;margin:0;">Reportes de Ventas</h2>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          <button onclick="renderAdmin('diario')">Diario</button>
-          <button onclick="renderAdmin('semanal')">Semanal</button>
-          <button onclick="renderAdmin('mensual')">Mensual</button>
-          <button class="secondary" onclick="renderAdmin('todo')">Histórico</button>
-        </div>
+    <div class="topbar-actions">
+      <div class="tasa-pill">
+        <label for="tasa-bcv">Tasa BCV</label>
+        <input id="tasa-bcv" type="number" step="0.01" value="50.00" onchange="renderAdminFactura()">
       </div>
-
-      <div class="grid-4" style="margin-bottom:16px;">
-        <div class="kpi"><div class="label">Total Vendido</div><div class="value">$<span id="kpi-ventas">0.00</span></div></div>
-        <div class="kpi"><div class="label">Utilidad Estimada</div><div class="value">$<span id="kpi-utilidad">0.00</span></div></div>
-        <div class="kpi"><div class="label">Notas Emitidas</div><div class="value" id="kpi-notas">0</div></div>
-        <div class="kpi"><div class="label">Productos Stock Bajo</div><div class="value" id="kpi-bajo" style="color:var(--danger);">0</div></div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h2>Ranking de Ventas por Vendedor</h2>
-          <table><thead><tr><th>Vendedor</th><th>Notas</th><th class="text-right">Total ($)</th></tr></thead><tbody id="tb-vendedores"></tbody></table>
-        </div>
-        <div class="card">
-          <h2>Ingresos por Método de Pago</h2>
-          <table><thead><tr><th>Método</th><th class="text-right">Total</th></tr></thead><tbody id="tb-metodos"></tbody></table>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h2>Alertas de Stock Bajo</h2>
-          <table><thead><tr><th>Código</th><th>Producto</th><th>Stock / Mín.</th></tr></thead><tbody id="tb-stock"></tbody></table>
-        </div>
-        <div class="card">
-          <h2>Detalle de Ventas del Período</h2>
-          <table><thead><tr><th>Nro</th><th>Fecha</th><th>Vendedor</th><th>Cliente</th><th class="text-right">Total ($)</th></tr></thead><tbody id="tb-ventas"></tbody></table>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h2>Tasa y Vendedores</h2>
-          <div style="display:flex;gap:8px;align-items:end;margin-bottom:12px;">
-            <div style="flex:1;"><label>Tasa del día (Bs / $)</label><input id="adm-tasa" type="number" step="0.01" style="margin:0;"></div>
-            <button onclick="admActualizarTasa()">Guardar Tasa</button>
-          </div>
-          <div style="display:flex;gap:8px;align-items:end;margin-bottom:10px;">
-            <div style="flex:1;"><label>Nuevo vendedor</label><input id="adm-vend-nuevo" style="margin:0;"></div>
-            <button class="secondary" onclick="admAgregarVendedor()">+ Agregar</button>
-          </div>
-          <table>
-            <thead><tr><th>Vendedores Registrados (Historial Protegido)</th></tr></thead>
-            <tbody id="tb-lista-vend"></tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <h2>Herramientas Avanzadas de Admin</h2>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button class="secondary" onclick="exportarRespaldo()">Exportar Respaldo JSON</button>
-            <button class="danger" onclick="limpiarCola()">Vaciar Cola Pendiente</button>
-            <button class="danger" onclick="reiniciarCorrelativo()">Reiniciar Correlativo</button>
-          </div>
-          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
-          <h2>Cierre de Caja (Hoy)</h2>
-          <div id="adm-cierre"></div>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h2>Cola Pendiente (Cobrar desde Admin)</h2>
-          <table><thead><tr><th>Pedido</th><th>Vendedor</th><th>Cliente</th><th class="text-right">Total ($)</th><th></th></tr></thead><tbody id="adm-cola"></tbody></table>
-          <div id="adm-panel-cobro" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
-            <h3>Cobrar <span id="adm-cobro-id"></span> ($<span id="adm-cobro-usd">0.00</span>)</h3>
-            <div class="grid-2">
-              <div><label>Método</label><select id="adm-pago-metodo"></select></div>
-              <div><label>Monto</label><input id="adm-pago-monto" type="number" step="0.01"></div>
-            </div>
-            <button class="secondary sm" onclick="admAgregarPago()">Agregar Pago</button>
-            <ul id="adm-lista-pagos"></ul>
-            <button class="success" style="width:100%;" onclick="admConfirmarCobro()">Confirmar Cobro e Imprimir</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Tickera (80mm)</h2>
-          <div id="ticket-area">
-            <div id="ticket-body" class="ticket-center" style="color:#555;">Sin ticket activo.</div>
-          </div>
-          <button class="secondary" style="width:100%;margin-top:10px;" onclick="window.print()">Imprimir Tickera</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Inventario Completo (Admin)</h2>
-        <div class="grid-4">
-          <div><label>Código</label><input id="ap-id" placeholder="P-010"></div>
-          <div><label>Nombre</label><input id="ap-nombre"></div>
-          <div><label>Categoría</label><select id="ap-cat"></select></div>
-          <div><label>Stock / Mín.</label><input id="ap-stock" type="number" value="10"></div>
-        </div>
-        <div class="grid-3">
-          <div><label>Costo ($)</label><input id="ap-costo" type="number" step="0.01" value="0"></div>
-          <div><label>Precio ($)</label><input id="ap-precio" type="number" step="0.01" value="0"></div>
-          <div style="display:flex;align-items:end;"><button onclick="admGuardarProd()">Agregar Producto</button></div>
-        </div>
-        <div style="overflow-x:auto;margin-top:10px;">
-          <table>
-            <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Stock</th><th>Costo</th><th>Precio</th><th></th></tr></thead>
-            <tbody id="adm-prod-tb"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Base de Clientes (Buscar / Editar / Eliminar)</h2>
-        <div style="display:flex;gap:8px;">
-          <input id="ac-cedula" placeholder="Cédula (Ej. V-12345678)" style="margin:0;">
-          <button class="secondary" onclick="admBuscarCliente()">Buscar</button>
-        </div>
-        <div class="grid-3" style="margin-top:8px;">
-          <div><label>Nombre</label><input id="ac-nombre"></div>
-          <div><label>Teléfono</label><input id="ac-tel"></div>
-          <div><label>Ubicación</label><input id="ac-ubi"></div>
-        </div>
-        <button class="secondary sm" onclick="admGuardarCliente()">Guardar Cliente</button>
-        <table style="margin-top:10px;">
-          <thead><tr><th>Cédula</th><th>Nombre</th><th>Teléfono</th><th>Ubicación</th><th></th></tr></thead>
-          <tbody id="adm-cli-tb"></tbody>
-        </table>
-      </div>
+      <a href="manual.html" class="btn-manual-link">Manual</a>
     </div>
-  </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h3 style="margin:0 0 8px;">Nuevo / Reponer Producto</h3>
+
+      <div id="edit-banner" class="edit-banner">
+        <span id="edit-banner-texto">Producto existente seleccionado</span>
+        <button type="button" class="btn btn-ghost" style="padding:4px 8px; font-size:12px;" onclick="limpiarFormularioProducto()">Cancelar / Nuevo</button>
+      </div>
+
+      <form id="form-producto" onsubmit="crearOActualizarProducto(event)" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:14px;">
+        <div class="autocomplete-wrap" style="grid-column: span 2;">
+          <input id="prod-nombre" class="campo" style="margin:0;" type="text" placeholder="Nombre del repuesto (escribe para ver si ya existe)..." autocomplete="off" oninput="buscarCoincidenciasNombre()" onfocus="buscarCoincidenciasNombre()" required>
+          <div id="sugerencias-nombre" class="autocomplete-list"></div>
+        </div>
+
+        <input id="prod-codigo" class="campo" style="margin:0;" type="text" placeholder="Código (auto si vacío)">
+
+        <select id="prod-categoria" class="campo" style="margin:0;" onchange="sugerirCodigoSiVacio()">
+          <option value="Universal">Universal</option>
+          <option value="Motor">Motor</option>
+          <option value="Frenos">Frenos</option>
+          <option value="Eléctrico">Eléctrico</option>
+          <option value="Transmisión">Transmisión</option>
+          <option value="Aceites">Aceites</option>
+          <option value="Cauchos">Cauchos</option>
+        </select>
+
+        <input id="prod-stock" class="campo" style="margin:0;" type="number" min="0" value="1" placeholder="Stock" required>
+        <input id="prod-precio-bs" class="campo" style="margin:0;" type="number" step="0.01" min="0" placeholder="Precio Bs." required>
+        <button id="btn-guardar-prod" type="submit" class="btn btn-ok">Guardar</button>
+      </form>
+
+      <div class="pos-filtros">
+        <input id="buscar-producto" type="search" placeholder="Buscar producto, código o moto..." oninput="renderAdminProductos()">
+        <select id="filtro-categoria" onchange="renderAdminProductos()">
+          <option value="">Todas las categorías</option>
+          <option value="Universal">Universal</option>
+          <option value="Motor">Motor</option>
+          <option value="Frenos">Frenos</option>
+          <option value="Eléctrico">Eléctrico</option>
+          <option value="Transmisión">Transmisión</option>
+          <option value="Aceites">Aceites</option>
+          <option value="Cauchos">Cauchos</option>
+        </select>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Producto</th><th>Categoría</th><th>Stock</th><th>Precio (Bs.)</th><th>Acciones</th></tr>
+        </thead>
+        <tbody id="tbody-productos"></tbody>
+      </table>
+    </section>
+
+    <aside class="card">
+      <h3 style="margin:0 0 8px;">Caja Admin (Bs.)</h3>
+      <input id="cliente-nombre" class="campo" type="text" placeholder="Cliente / Consumidor Final">
+      <input id="cliente-cedula" class="campo" type="text" placeholder="C.I. / RIF">
+      <select id="metodo-pago" class="campo">
+        <option value="Efectivo Bs.">Efectivo Bs.</option>
+        <option value="Pago Móvil">Pago Móvil</option>
+        <option value="Punto de Venta">Punto de Venta</option>
+        <option value="Transferencia Bs.">Transferencia Bs.</option>
+      </select>
+      <table>
+        <thead><tr><th>Ítem</th><th>Cant.</th><th>Subtotal</th><th></th></tr></thead>
+        <tbody id="tbody-factura"></tbody>
+      </table>
+      <div class="total-bs" id="total-factura">TOTAL: Bs. 0,00</div>
+      <button type="button" class="btn btn-ok" style="width:100%;" onclick="admConfirmarCobro()">Cobrar y Generar Ticket</button>
+
+      <div id="ticket-area">
+        <div id="ticket-body" class="ticket-center" style="color:#555;">Cobra un pedido para generar el ticket.</div>
+      </div>
+    </aside>
+  </main>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=3"></script>
   <script>
-    let periodoActual = 'diario';
-    let tasaEditando = false;
-    let pedidoAdmId = null;
-    let pagosAdm = [];
+    const FIREBASE_CONFIG = {
+      apiKey: "TU_API_KEY",
+      authDomain: "TU_PROYECTO.firebaseapp.com",
+      projectId: "TU_PROYECTO",
+      storageBucket: "TU_PROYECTO.appspot.com",
+      messagingSenderId: "TU_SENDER_ID",
+      appId: "TU_APP_ID"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    const db = firebase.firestore();
 
-    function admActualizarTasa() {
-      const val = parseNum(document.getElementById('adm-tasa').value, 0);
-      if (val <= 0) return alert('Tasa inválida.');
-      const s = normalizeState(loadState());
-      s.tasa = val;
-      saveState(s);
-      tasaEditando = false;
-      alert('Tasa guardada.');
+    let productos = [];
+    let factura = [];
+    let productoEditandoId = null;
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
     }
-
-    function admAgregarVendedor() {
-      const n = document.getElementById('adm-vend-nuevo').value.trim();
-      if (!n) return;
-      const s = normalizeState(loadState());
-      if (!s.vendedores.includes(n)) s.vendedores.push(n);
-      saveState(s);
-      document.getElementById('adm-vend-nuevo').value = '';
+    function normalizar(s) {
+      return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     }
-
-    function exportarRespaldo() {
-      const blob = new Blob([JSON.stringify(loadState(), null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `respaldo-pos-${new Date().toISOString().slice(0,10)}.json`;
-      a.click();
-    }
-
-    function limpiarCola() {
-      if (!confirm('¿Vaciar todos los pedidos pendientes de la cola?')) return;
-      const s = normalizeState(loadState());
-      s.cola = [];
-      saveState(s);
-    }
-
-    function reiniciarCorrelativo() {
-      if (!confirm('¿Reiniciar correlativo de notas a 1?')) return;
-      const s = normalizeState(loadState());
-      s.correlativo = 1;
-      saveState(s);
-    }
-
-    function admGuardarProd() {
-      const res = agregarProducto({
-        id: document.getElementById('ap-id').value,
-        nombre: document.getElementById('ap-nombre').value,
-        categoria: document.getElementById('ap-cat').value,
-        stock: document.getElementById('ap-stock').value,
-        min: 3,
-        costo: document.getElementById('ap-costo').value,
-        precio: document.getElementById('ap-precio').value
+    function fmt(n) {
+      return 'Bs. ' + Number(n || 0).toLocaleString('es-VE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
       });
-      if (!res.ok) return alert(res.msg);
-      document.getElementById('ap-id').value = '';
-      document.getElementById('ap-nombre').value = '';
+    }
+    function getTasa() {
+      return Number(document.getElementById('tasa-bcv').value || 1);
+    }
+    function precioBs(p) {
+      return p.precioBs != null ? Number(p.precioBs) : Number(p.precio || 0) * getTasa();
     }
 
-    function editarStockPrecio(id) {
-      const s = normalizeState(loadState());
-      const p = s.productos.find(x => x.id === id);
-      if (!p) return;
-      const stockIn = prompt('Nuevo stock:', p.stock);
-      const precioIn = prompt('Nuevo precio ($):', p.precio);
-      if (stockIn === null || precioIn === null) return;
-      p.stock = Math.max(0, Math.floor(parseNum(stockIn, p.stock)));
-      p.precio = Math.max(0, parseNum(precioIn, p.precio));
-      saveState(s);
+    function generarCodigoUnico(categoria) {
+      const prefijos = {
+        'Universal': 'UNI',
+        'Motor': 'MOT',
+        'Frenos': 'FRE',
+        'Eléctrico': 'ELE',
+        'Transmisión': 'TRA',
+        'Aceites': 'ACE',
+        'Cauchos': 'CAU'
+      };
+      const pref = prefijos[categoria] || 'REP';
+      const existentes = new Set(productos.map(p => String(p.codigo || '').toUpperCase()));
+      let codigo = '';
+      let intentos = 0;
+      do {
+        const rnd = Math.floor(1000 + Math.random() * 9000);
+        codigo = `MRJDD-${pref}-${rnd}`;
+        intentos++;
+      } while (existentes.has(codigo) && intentos < 50);
+      return codigo;
     }
 
-    function borrarProd(id) {
-      if (!confirm(`¿Eliminar producto ${id}?`)) return;
-      const s = normalizeState(loadState());
-      s.productos = s.productos.filter(p => p.id !== id);
-      saveState(s);
+    function sugerirCodigoSiVacio() {
+      if (productoEditandoId) return;
+      const inputCod = document.getElementById('prod-codigo');
+      if (!inputCod.value.trim()) {
+        const cat = document.getElementById('prod-categoria').value || 'Universal';
+        inputCod.placeholder = `Auto: ${generarCodigoUnico(cat)}`;
+      }
     }
 
-    function admBuscarCliente() {
-      const c = buscarClientePorCedula(document.getElementById('ac-cedula').value);
-      if (!c) return alert('No encontrado.');
-      document.getElementById('ac-nombre').value = c.nombre || '';
-      document.getElementById('ac-tel').value = c.telefono || '';
-      document.getElementById('ac-ubi').value = c.ubicacion || '';
-    }
+    function buscarCoincidenciasNombre() {
+      const q = normalizar(document.getElementById('prod-nombre').value);
+      const box = document.getElementById('sugerencias-nombre');
 
-    function admGuardarCliente() {
-      const cedula = document.getElementById('ac-cedula').value.trim().toUpperCase();
-      const nombre = document.getElementById('ac-nombre').value.trim();
-      if (!cedula || !nombre) return alert('Cédula y nombre requeridos.');
-      const s = normalizeState(loadState());
-      const idx = s.clientes.findIndex(c => String(c.cedula || '').toUpperCase() === cedula);
-      const obj = { cedula, nombre, telefono: document.getElementById('ac-tel').value.trim(), ubicacion: document.getElementById('ac-ubi').value.trim(), notas: '' };
-      if (idx >= 0) s.clientes[idx] = obj;
-      else s.clientes.push(obj);
-      saveState(s);
-    }
-
-    function borrarCliente(cedula) {
-      if (!confirm(`¿Eliminar cliente ${cedula}?`)) return;
-      const s = normalizeState(loadState());
-      s.clientes = s.clientes.filter(c => c.cedula !== cedula);
-      saveState(s);
-    }
-
-    function admCobrarId(id) {
-      const s = loadState();
-      const pedido = s.cola.find(p => p.id === id);
-      if (!pedido) return;
-      pedidoAdmId = pedido.id;
-      pagosAdm = [];
-      document.getElementById('adm-panel-cobro').style.display = 'block';
-      document.getElementById('adm-cobro-id').textContent = pedido.id;
-      document.getElementById('adm-cobro-usd').textContent = fmt(pedido.totalUsd);
-      document.getElementById('adm-lista-pagos').innerHTML = '';
-    }
-
-    function admAgregarPago() {
-      const metodo = document.getElementById('adm-pago-metodo').value;
-      const monto = parseNum(document.getElementById('adm-pago-monto').value, 0);
-      if (monto <= 0) return;
-      pagosAdm.push({ metodo, monto });
-      document.getElementById('adm-pago-monto').value = '';
-      document.getElementById('adm-lista-pagos').innerHTML = pagosAdm.map(p => `<li>${escapeHtml(p.metodo)}: ${fmt(p.monto)}</li>`).join('');
-    }
-
-    function admConfirmarCobro() {
-      if (!pedidoAdmId || !pagosAdm.length) return alert('Selecciona pedido y pagos.');
-      const s = normalizeState(loadState());
-      const idx = s.cola.findIndex(p => p.id === pedidoAdmId);
-      if (idx < 0) return alert('El pedido ya no está en la cola.');
-      const pedidoAdm = s.cola[idx];
-
-      const sumaPagos = pagosAdm.reduce((acc, p) => acc + p.monto, 0);
-      if (sumaPagos + 0.01 < Number(pedidoAdm.totalUsd || 0)) {
-        return alert(`Falta por cubrir: $${fmt(Number(pedidoAdm.totalUsd || 0) - sumaPagos)}`);
+      if (!q) {
+        box.classList.remove('show');
+        box.innerHTML = '';
+        return;
       }
 
-      const nro = String(s.correlativo++).padStart(5, '0');
-      (pedidoAdm.items || []).forEach(item => {
-        const prod = s.productos.find(p => p.id === item.id);
-        if (prod) prod.stock = Math.max(0, Number(prod.stock || 0) - Number(item.cant || 0));
-      });
-      const venta = {
-        nro, fecha: new Date().toISOString(), vendedor: pedidoAdm.vendedor,
-        cliente: pedidoAdm.cliente, items: pedidoAdm.items, totalUsd: pedidoAdm.totalUsd, pagos: [...pagosAdm]
-      };
-      s.ventas.push(venta);
-      s.cola.splice(idx, 1);
-      saveState(s);
-      document.getElementById('ticket-body').innerHTML = buildTicketHtml(venta);
-      document.getElementById('adm-panel-cobro').style.display = 'none';
-      pedidoAdmId = null;
-      pagosAdm = [];
+      const matches = productos.filter(p =>
+        normalizar(p.nombre).includes(q) || normalizar(p.codigo).includes(q)
+      ).slice(0, 8);
+
+      if (!matches.length) {
+        box.classList.remove('show');
+        box.innerHTML = '';
+        return;
+      }
+
+      box.innerHTML = matches.map(p => {
+        const stock = Number(p.stock || 0);
+        const estadoStock = stock <= 0 ? 'AGOTADO' : `Stock: ${stock}`;
+        return `
+          <div class="autocomplete-item" onclick="seleccionarProductoExistente('${p.id}')">
+            <div>
+              <strong>${escapeHtml(p.nombre)}</strong><br>
+              <small style="color:#64748b;">Cód: ${escapeHtml(p.codigo || '—')} · ${escapeHtml(p.categoria || 'Universal')}</small>
+            </div>
+            <div style="text-align:right;">
+              <strong>${fmt(precioBs(p))}</strong><br>
+              <small style="color:${stock <= 0 ? '#dc2626' : '#16a34a'}; font-weight:700;">${estadoStock}</small>
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.classList.add('show');
     }
 
-    function renderAdmin(periodo) {
-      periodoActual = periodo;
-      const state = loadState();
-      const ahora = new Date();
-      const ventas = state.ventas.filter(v => {
-        const d = new Date(v.fecha);
-        if (periodo === 'diario') return d.toDateString() === ahora.toDateString();
-        if (periodo === 'semanal') return (ahora - d) / 86400000 <= 7;
-        if (periodo === 'mensual') return d.getMonth() === ahora.getMonth() && d.getFullYear() === ahora.getFullYear();
-        return true;
-      });
+    function seleccionarProductoExistente(id) {
+      const p = productos.find(x => x.id === id);
+      if (!p) return;
 
-      let total = 0, costoTotal = 0;
-      const porVend = {}, porMet = {};
-      ventas.forEach(v => {
-        total += Number(v.totalUsd || 0);
-        (v.items || []).forEach(i => costoTotal += Number(i.costo || 0) * Number(i.cant || 0));
-        if (!porVend[v.vendedor]) porVend[v.vendedor] = { notas: 0, total: 0 };
-        porVend[v.vendedor].notas++;
-        porVend[v.vendedor].total += Number(v.totalUsd || 0);
-        (v.pagos || []).forEach(p => porMet[p.metodo] = (porMet[p.metodo] || 0) + Number(p.monto || 0));
-      });
+      productoEditandoId = p.id;
+      document.getElementById('prod-nombre').value = p.nombre || '';
+      document.getElementById('prod-codigo').value = p.codigo || '';
+      document.getElementById('prod-categoria').value = p.categoria || 'Universal';
+      document.getElementById('prod-precio-bs').value = precioBs(p).toFixed(2);
+      document.getElementById('prod-stock').value = Number(p.stock || 0);
 
-      const bajos = state.productos.filter(p => p.stock <= p.min);
-      document.getElementById('kpi-ventas').textContent = fmt(total);
-      document.getElementById('kpi-utilidad').textContent = fmt(total - costoTotal);
-      document.getElementById('kpi-notas').textContent = ventas.length;
-      document.getElementById('kpi-bajo').textContent = bajos.length;
-
-      document.getElementById('tb-vendedores').innerHTML = Object.entries(porVend)
-        .sort((a,b) => b[1].total - a[1].total)
-        .map(([n, d]) => `<tr><td>${escapeHtml(n)}</td><td>${d.notas}</td><td class="text-right">${fmt(d.total)}</td></tr>`).join('') || '<tr><td colspan="3">Sin ventas.</td></tr>';
-
-      document.getElementById('tb-metodos').innerHTML = Object.entries(porMet)
-        .map(([m, val]) => `<tr><td>${escapeHtml(m)}</td><td class="text-right">${fmt(val)}</td></tr>`).join('') || '<tr><td colspan="2">Sin pagos.</td></tr>';
-
-      document.getElementById('tb-stock').innerHTML = bajos
-        .map(p => `<tr><td>${escapeHtml(p.id)}</td><td>${escapeHtml(p.nombre)}</td><td class="low-stock">${p.stock} / ${p.min}</td></tr>`).join('') || '<tr><td colspan="3">Todo bien.</td></tr>';
-
-      document.getElementById('tb-ventas').innerHTML = ventas.slice().reverse()
-        .map(v => `<tr><td>${escapeHtml(v.nro)}</td><td>${escapeHtml(new Date(v.fecha).toLocaleDateString('es-VE'))}</td><td>${escapeHtml(v.vendedor)}</td><td>${escapeHtml(v.cliente?.nombre || '')}</td><td class="text-right">${fmt(v.totalUsd)}</td></tr>`).join('') || '<tr><td colspan="5">Sin ventas.</td></tr>';
-
-      const admTasa = document.getElementById('adm-tasa');
-      if (!tasaEditando) admTasa.value = state.tasa;
-
-      document.getElementById('tb-lista-vend').innerHTML = state.vendedores
-        .map(v => `<tr><td>${escapeHtml(v)}</td></tr>`).join('');
-
-      const hoy = new Date().toISOString().slice(0, 10);
-      const ventasHoy = state.ventas.filter(v => String(v.fecha || '').slice(0, 10) === hoy);
-      const totalHoy = ventasHoy.reduce((s, v) => s + Number(v.totalUsd || 0), 0);
-      document.getElementById('adm-cierre').innerHTML = `<strong>Hoy:</strong> ${ventasHoy.length} notas | <strong>Total:</strong> $${fmt(totalHoy)}`;
-
-      document.getElementById('adm-cola').innerHTML = state.cola.length
-        ? state.cola.map((p) => `<tr><td>${escapeHtml(p.id)}</td><td>${escapeHtml(p.vendedor)}</td><td>${escapeHtml(p.cliente?.nombre || '')}</td><td class="text-right">${fmt(p.totalUsd)}</td><td><button class="sm" onclick="admCobrarId('${escapeHtml(p.id)}')">Cobrar</button></td></tr>`).join('')
-        : '<tr><td colspan="5">Sin pedidos pendientes.</td></tr>';
-
-      document.getElementById('adm-prod-tb').innerHTML = state.productos.map(p => `
-        <tr><td>${escapeHtml(p.id)}</td><td>${escapeHtml(p.nombre)}</td><td>${escapeHtml(p.categoria)}</td><td>${p.stock}</td><td>${fmt(p.costo)}</td><td>${fmt(p.precio)}</td>
-        <td class="text-right">
-          <button class="secondary sm" onclick="editarStockPrecio('${escapeHtml(p.id)}')">Editar</button>
-          <button class="danger sm" onclick="borrarProd('${escapeHtml(p.id)}')">X</button>
-        </td></tr>`).join('');
-
-      document.getElementById('adm-cli-tb').innerHTML = state.clientes.map(c => `
-        <tr><td>${escapeHtml(c.cedula)}</td><td>${escapeHtml(c.nombre)}</td><td>${escapeHtml(c.telefono)}</td><td>${escapeHtml(c.ubicacion)}</td>
-        <td class="text-right"><button class="danger sm" onclick="borrarCliente('${escapeHtml(c.cedula)}')">X</button></td></tr>`).join('');
+      document.getElementById('edit-banner').classList.add('show');
+      document.getElementById('edit-banner-texto').textContent =
+        `Ya existe (${p.codigo || p.id}) · Stock actual: ${Number(p.stock || 0)} · Ajusta stock/precio y guarda.`;
+      document.getElementById('btn-guardar-prod').textContent = 'Actualizar';
+      document.getElementById('sugerencias-nombre').classList.remove('show');
     }
 
-    exigirPasswordRol('admin', 'Administrador', () => {
-      fillCategoriasSelect('ap-cat');
-      document.getElementById('adm-pago-metodo').innerHTML = METODOS_PAGO.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
-      const admTasa = document.getElementById('adm-tasa');
-      admTasa.addEventListener('focus', () => { tasaEditando = true; });
-      admTasa.addEventListener('blur', () => { tasaEditando = false; });
+    function limpiarFormularioProducto() {
+      productoEditandoId = null;
+      document.getElementById('form-producto').reset();
+      document.getElementById('prod-categoria').value = 'Universal';
+      document.getElementById('edit-banner').classList.remove('show');
+      document.getElementById('btn-guardar-prod').textContent = 'Guardar';
+      document.getElementById('sugerencias-nombre').classList.remove('show');
+      sugerirCodigoSiVacio();
+    }
 
-      startRealtimeSync(() => {
-        document.getElementById('estado-sync').textContent = 'En línea';
-        renderAdmin(periodoActual);
-      });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.autocomplete-wrap')) {
+        document.getElementById('sugerencias-nombre')?.classList.remove('show');
+      }
     });
+
+    async function crearOActualizarProducto(e) {
+      e.preventDefault();
+      const nombre = document.getElementById('prod-nombre').value.trim();
+      const categoria = document.getElementById('prod-categoria').value || 'Universal';
+      let codigo = document.getElementById('prod-codigo').value.trim().toUpperCase();
+      if (!codigo) codigo = generarCodigoUnico(categoria);
+
+      const docData = {
+        nombre,
+        codigo,
+        categoria,
+        stock: Number(document.getElementById('prod-stock').value || 0),
+        precioBs: Number(document.getElementById('prod-precio-bs').value || 0)
+      };
+
+      try {
+        if (productoEditandoId) {
+          await db.collection('productos').doc(productoEditandoId).update(docData);
+          alert(`Producto actualizado (${codigo}).`);
+        } else {
+          const duplicado = productos.find(p => normalizar(p.nombre) === normalizar(nombre));
+          if (duplicado) {
+            const usarExistente = confirm(`"${duplicado.nombre}" ya existe (${duplicado.codigo || 'sin código'}). ¿Deseas cargarlo para actualizar su stock o precio?`);
+            if (usarExistente) {
+              seleccionarProductoExistente(duplicado.id);
+              return;
+            }
+          }
+          await db.collection('productos').add(docData);
+          alert(`Producto guardado con código único: ${codigo}`);
+        }
+        limpiarFormularioProducto();
+      } catch (err) {
+        console.error(err);
+        alert('Error al guardar el producto.');
+      }
+    }
+
+    function renderAdminProductos() {
+      const q = normalizar(document.getElementById('buscar-producto').value);
+      const cat = document.getElementById('filtro-categoria').value;
+      const lista = productos.filter(p => {
+        const c = p.categoria || 'Universal';
+        const txt = normalizar(`${p.nombre || ''} ${p.codigo || ''} ${p.modelo || ''} ${c}`);
+        return (!q || txt.includes(q)) && (!cat || c === cat);
+      });
+      document.getElementById('tbody-productos').innerHTML = lista.length ? lista.map(p => `
+        <tr>
+          <td><strong>${escapeHtml(p.nombre)}</strong><br><small style="color:#64748b;">${escapeHtml(p.codigo || '')}</small></td>
+          <td><span class="badge">${escapeHtml(p.categoria || 'Universal')}</span></td>
+          <td>${Number(p.stock || 0)}</td>
+          <td><strong>${fmt(precioBs(p))}</strong></td>
+          <td style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-ok" onclick="agregarAdminFactura('${p.id}')">Facturar</button>
+            <button type="button" class="btn btn-ghost" onclick="seleccionarProductoExistente('${p.id}')">Reponer</button>
+            <button type="button" class="btn btn-danger" onclick="eliminarAdminProducto('${p.id}', '${escapeHtml(p.nombre)}')">Eliminar</button>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="5">Sin productos.</td></tr>';
+    }
+
+    async function eliminarAdminProducto(id, nombre) {
+      if (!confirm(`¿Eliminar "${nombre}" del inventario?`)) return;
+      await db.collection('productos').doc(id).delete();
+      productos = productos.filter(p => p.id !== id);
+      factura = factura.filter(i => i.id !== id);
+      if (productoEditandoId === id) limpiarFormularioProducto();
+      renderAdminProductos();
+      renderAdminFactura();
+    }
+
+    function agregarAdminFactura(id) {
+      const p = productos.find(x => x.id === id);
+      if (!p) return;
+      const ex = factura.find(x => x.id === id);
+      if (ex) ex.cant += 1;
+      else factura.push({ id: p.id, nombre: p.nombre, precioBs: precioBs(p), cant: 1 });
+      renderAdminFactura();
+    }
+
+    function renderAdminFactura() {
+      let total = 0;
+      document.getElementById('tbody-factura').innerHTML = factura.map(i => {
+        const sub = i.precioBs * i.cant;
+        total += sub;
+        return `<tr><td>${escapeHtml(i.nombre)}</td><td>${i.cant}</td><td>${fmt(sub)}</td><td><button type="button" class="btn btn-danger" onclick="factura=factura.filter(x=>x.id!=='${i.id}'); renderAdminFactura();">✕</button></td></tr>`;
+      }).join('');
+      document.getElementById('total-factura').textContent = `TOTAL: ${fmt(total)}`;
+    }
+
+    async function admConfirmarCobro() {
+      if (!factura.length) return alert('Agrega al menos un producto.');
+      const totalBs = factura.reduce((a, i) => a + i.precioBs * i.cant, 0);
+      const metodo = document.getElementById('metodo-pago').value;
+      const venta = {
+        moneda: 'VES',
+        tasaBcv: getTasa(),
+        nro: 'N-' + Date.now().toString().slice(-6),
+        fecha: new Date().toISOString(),
+        vendedor: 'ADMIN',
+        cliente: {
+          nombre: document.getElementById('cliente-nombre').value.trim() || 'CONSUMIDOR FINAL',
+          cedula: document.getElementById('cliente-cedula').value.trim() || 'CONTADO'
+        },
+        items: factura,
+        pagos: [{ metodo, montoBs: totalBs }],
+        totalBs
+      };
+      try {
+        await db.collection('ventas').add(venta);
+      } catch (e) { console.error(e); }
+
+      const tasaAdm = Number(venta.tasaBcv || getTasa() || 1);
+      const aBsAdm = (m) => (venta.moneda === 'VES' ? Number(m || 0) : Number(m || 0) * tasaAdm);
+      const fmtBsAdm = (n) => 'Bs. ' + Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      document.getElementById('ticket-body').innerHTML = `
+        <div style="text-align:left;color:#000;">
+          <img src="logo.png" alt="Moto Repuestos Jesus DD" class="ticket-logo">
+          <div class="ticket-center">
+            <div class="ticket-bold">MOTO REPUESTOS JESUS DD</div>
+            <div>RIF: J-50448098-3</div>
+            <div>TEL: 0424-2480971</div>
+            <div style="font-size:10px;margin-top:2px;">
+              CALLE CAJIGAL DEL VALLE CASA NRO 09<br>
+              BARRIO LOS CARDONES SAN ANDRES<br>
+              CARACAS DISTRITO CAPITAL<br>
+              ZONA POSTAL 1040
+            </div>
+          </div>
+          <div class="ticket-line"></div>
+          <div>C.I./RIF: ${escapeHtml(venta.cliente?.cedula || 'CONTADO')}</div>
+          <div>CLIENTE: ${escapeHtml(venta.cliente?.nombre || 'CONSUMIDOR FINAL')}</div>
+          <div>Vendedor: ${escapeHtml(venta.vendedor || '')}</div>
+          <div class="ticket-row"><span>Nro. Nota: ${escapeHtml(venta.nro || '')}</span></div>
+          <div class="ticket-row">
+            <span>FECHA: ${escapeHtml(new Date(venta.fecha || Date.now()).toLocaleDateString('es-VE'))}</span>
+            <span>HORA: ${escapeHtml(new Date(venta.fecha || Date.now()).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }))}</span>
+          </div>
+          <div class="ticket-line"></div>
+          ${(venta.items || []).map(i => `
+            <div class="ticket-row">
+              <span>${i.cant}x ${escapeHtml(i.nombre)}</span>
+              <span>${fmtBsAdm(i.precioBs != null ? i.precioBs * i.cant : aBsAdm((i.precio || 0) * (i.cant || 1)))}</span>
+            </div>
+          `).join('')}
+          <div class="ticket-line"></div>
+          <div class="ticket-total">
+            <span>TOTAL</span>
+            <span>${fmtBsAdm(venta.totalBs != null ? venta.totalBs : aBsAdm(venta.totalUsd ?? venta.total ?? 0))}</span>
+          </div>
+          ${(venta.pagos || []).map(p => `
+            <div class="ticket-row">
+              <span>${escapeHtml(p.metodo)}</span>
+              <span>${fmtBsAdm(p.montoBs != null ? p.montoBs : aBsAdm(p.monto || 0))}</span>
+            </div>
+          `).join('')}
+          <div class="ticket-line"></div>
+          <div class="ticket-small-note">no da derecho a crédito fiscal</div>
+        </div>
+      `;
+
+      window.print();
+      factura = [];
+      document.getElementById('cliente-nombre').value = '';
+      document.getElementById('cliente-cedula').value = '';
+      renderAdminFactura();
+    }
+
+    db.collection('productos').onSnapshot(snap => {
+      productos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderAdminProductos();
+      sugerirCodigoSiVacio();
+    });
+    renderAdminFactura();
+    sugerirCodigoSiVacio();
   </script>
 </body>
 </html>
