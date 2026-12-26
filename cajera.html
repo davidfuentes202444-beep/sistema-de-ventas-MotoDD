@@ -29,7 +29,7 @@
       <div id="lista-pedidos"></div>
 
       <hr style="margin:14px 0; border:none; border-top:1px solid var(--line);">
-      <h3 style="margin:0 0 8px;">Inventario (Agregar / Eliminar)</h3>
+      <h3 style="margin:0 0 8px;">Inventario (Precio base en Divisa · Eliminar)</h3>
       <form onsubmit="agregarProdCajera(event)" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-bottom:10px;">
         <input id="c-nombre" class="campo" style="margin:0;" type="text" placeholder="Nombre" required>
         <input id="c-codigo" class="campo" style="margin:0;" type="text" placeholder="Código (auto)">
@@ -43,12 +43,12 @@
           <option value="Cauchos">Cauchos</option>
         </select>
         <input id="c-stock" class="campo" style="margin:0;" type="number" min="0" value="1" required>
-        <input id="c-precio" class="campo" style="margin:0;" type="number" step="0.01" min="0" placeholder="Precio Bs." required>
+        <input id="c-precio-usd" class="campo" style="margin:0;" type="number" step="0.01" min="0" placeholder="Precio Divisa (base)" required>
         <button type="submit" class="btn btn-ok">Agregar</button>
       </form>
 
       <div class="pos-filtros">
-        <input id="buscar-prod" type="search" placeholder="Buscar producto o código..." oninput="renderProductos()">
+        <input id="buscar-prod" type="search" placeholder="Buscar producto o código..." oninput="programarFiltro()">
         <select id="filtro-cat" onchange="renderProductos()">
           <option value="">Todas las categorías</option>
           <option value="Universal">Universal</option>
@@ -60,6 +60,7 @@
           <option value="Cauchos">Cauchos</option>
         </select>
       </div>
+      <div id="conteo-prod" class="meta-count">Cargando inventario...</div>
       <table>
         <thead><tr><th>Producto</th><th>Categoría</th><th>Stock</th><th>Precio Bs.</th><th>Acciones</th></tr></thead>
         <tbody id="tbody-prod"></tbody>
@@ -80,7 +81,7 @@
       <div id="c-vuelto" style="font-size:13px; font-weight:700; margin-bottom:8px;">Vuelto: Bs. 0,00</div>
 
       <table>
-        <thead><tr><th>Ítem</th><th>Cant.</th><th>Subtotal</th><th></th></tr></thead>
+        <thead><tr><th>Ítem</th><th>Cant.</th><th>Subtotal Bs.</th><th></th></tr></thead>
         <tbody id="tbody-cobro"></tbody>
       </table>
       <div class="total-bs" id="total-cobro">TOTAL: Bs. 0,00</div>
@@ -121,9 +122,11 @@
     let tasaBcv = 50;
     let productos = [];
     let pedidos = [];
+    let clientesCache = new Map();
     let pedidoActivoId = null;
     let itemsCobro = [];
     let clienteCobro = { cedula: 'CONTADO', nombre: 'CONSUMIDOR FINAL', telefono: '' };
+    let tFiltro = null;
 
     const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -133,7 +136,9 @@
       if (doc.exists && Number(doc.data().valor) > 0) {
         tasaBcv = Number(doc.data().valor);
         document.getElementById('tasa-bcv').value = tasaBcv.toFixed(2);
+        renderPedidos();
         renderProductos();
+        renderCobro();
       }
     });
 
@@ -141,8 +146,16 @@
       const val = Number(document.getElementById('tasa-bcv').value || 0);
       if (val <= 0) return alert('Ingresa una tasa válida.');
       await db.collection('config').doc('tasa_bcv').set({ valor: val, actualizadoEn: new Date().toISOString() }, { merge: true });
-      alert('Tasa BCV actualizada para todo el sistema.');
+      alert('Tasa BCV actualizada. Todos los precios en Bs. ya se recalcularon.');
     }
+
+    db.collection('clientes').onSnapshot(snap => {
+      clientesCache.clear();
+      snap.forEach(d => {
+        const x = d.data();
+        if (x.cedula) clientesCache.set(String(x.cedula).toUpperCase(), x);
+      });
+    });
 
     db.collection('pedidos_caja').where('estado', '==', 'pendiente').onSnapshot(snap => {
       pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -150,39 +163,60 @@
     });
 
     db.collection('productos').onSnapshot(snap => {
-      productos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      productos = snap.docs.map(d => {
+        const data = d.data();
+        const cat = data.categoria || 'Universal';
+        return { id: d.id, ...data, categoria: cat, _busqueda: norm(`${data.nombre || ''} ${data.codigo || ''} ${cat}`) };
+      });
       renderProductos();
     });
+
+    function programarFiltro() { clearTimeout(tFiltro); tFiltro = setTimeout(renderProductos, 110); }
+
+    function getPrecioUsd(p) {
+      if (p.precioUsd != null) return Number(p.precioUsd);
+      if (p.precio != null) return Number(p.precio);
+      if (p.precioBs != null && tasaBcv > 0) return Number(p.precioBs) / tasaBcv;
+      return 0;
+    }
+
+    function precioBs(p) { return getPrecioUsd(p) * tasaBcv; }
 
     function renderPedidos() {
       const el = document.getElementById('lista-pedidos');
       if (!pedidos.length) return el.innerHTML = '<p style="color:var(--muted); font-size:13px;">No hay pedidos pendientes.</p>';
-      el.innerHTML = pedidos.map(p => `
-        <div class="pedido-card ${p.id === pedidoActivoId ? 'activo' : ''}">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <div>
-              <strong>${esc(p.nro || p.id)}</strong> · ${esc(p.cliente?.nombre || 'CONTADO')} (${esc(p.cliente?.cedula || '')})<br>
-              <small>Total: <strong>${fmt(p.totalBs)}</strong></small>
+      el.innerHTML = pedidos.map(p => {
+        const tot = (p.items || []).reduce((a, i) => a + (i.precioUsd != null ? Number(i.precioUsd) * tasaBcv : Number(i.precioBs || 0)) * Number(i.cant || 1), 0);
+        return `
+          <div class="pedido-card ${p.id === pedidoActivoId ? 'activo' : ''}">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div>
+                <strong>${esc(p.nro || p.id)}</strong> · ${esc(p.cliente?.nombre || 'CONTADO')} (${esc(p.cliente?.cedula || '')})<br>
+                <small>Total: <strong>${fmt(tot)}</strong></small>
+              </div>
+              <button type="button" class="btn btn-manual-link" onclick="cargarPedidoCobro('${p.id}')">Recibir</button>
             </div>
-            <button type="button" class="btn btn-manual-link" onclick="cargarPedidoCobro('${p.id}')">Recibir</button>
           </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     function cargarPedidoCobro(id) {
       const p = pedidos.find(x => x.id === id);
       if (!p) return;
       pedidoActivoId = p.id;
-      itemsCobro = (p.items || []).map(i => ({ ...i }));
+      itemsCobro = (p.items || []).map(i => ({
+        id: i.id,
+        nombre: i.nombre,
+        cant: Number(i.cant || 1),
+        precioUsd: i.precioUsd != null ? Number(i.precioUsd) : (tasaBcv > 0 ? Number(i.precioBs || 0) / tasaBcv : 0)
+      }));
       clienteCobro = p.cliente || { cedula: 'CONTADO', nombre: 'CONSUMIDOR FINAL', telefono: '' };
       document.getElementById('c-cedula').value = clienteCobro.cedula || '';
       document.getElementById('c-cliente').value = clienteCobro.nombre || 'CONSUMIDOR FINAL';
       renderPedidos();
       renderCobro();
     }
-
-    function precioBs(p) { return p.precioBs != null ? Number(p.precioBs) : Number(p.precio || 0) * tasaBcv; }
 
     async function agregarProdCajera(e) {
       e.preventDefault();
@@ -193,7 +227,7 @@
         codigo,
         categoria: cat,
         stock: Number(document.getElementById('c-stock').value || 0),
-        precioBs: Number(document.getElementById('c-precio').value || 0)
+        precioUsd: Number(document.getElementById('c-precio-usd').value || 0)
       });
       e.target.reset();
     }
@@ -206,22 +240,30 @@
     function renderProductos() {
       const q = norm(document.getElementById('buscar-prod').value);
       const cat = document.getElementById('filtro-cat').value;
-      const lista = productos.filter(p => {
-        const c = p.categoria || 'Universal';
-        return (!q || norm(`${p.nombre || ''} ${p.codigo || ''} ${c}`).includes(q)) && (!cat || c === cat);
-      });
-      document.getElementById('tbody-prod').innerHTML = lista.map(p => `
-        <tr>
+      const filtrados = productos.filter(p => (!cat || p.categoria === cat) && (!q || p._busqueda.includes(q)));
+      const vista = filtrados.slice(0, 80);
+
+      document.getElementById('conteo-prod').textContent =
+        filtrados.length > 80
+          ? `Mostrando 80 de ${filtrados.length} repuestos (afina la búsqueda)`
+          : `${filtrados.length} repuestos`;
+
+      const frag = document.createDocumentFragment();
+      vista.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
           <td><strong>${esc(p.nombre)}</strong><br><small style="color:#64748b;">${esc(p.codigo || '')}</small></td>
-          <td><span class="badge">${esc(p.categoria || 'Universal')}</span></td>
+          <td><span class="badge">${esc(p.categoria)}</span></td>
           <td>${Number(p.stock || 0)}</td>
           <td><strong>${fmt(precioBs(p))}</strong></td>
           <td style="display:flex; gap:6px;">
             <button type="button" class="btn btn-ok" onclick="addCobro('${p.id}')">Cobrar</button>
             <button type="button" class="btn btn-danger" onclick="eliminarProdCajera('${p.id}', '${esc(p.nombre)}')">Eliminar</button>
           </td>
-        </tr>
-      `).join('');
+        `;
+        frag.appendChild(tr);
+      });
+      document.getElementById('tbody-prod').replaceChildren(frag);
     }
 
     function addCobro(id) {
@@ -229,16 +271,23 @@
       if (!p) return;
       const ex = itemsCobro.find(x => x.id === id);
       if (ex) ex.cant += 1;
-      else itemsCobro.push({ id: p.id, nombre: p.nombre, precioBs: precioBs(p), cant: 1 });
+      else itemsCobro.push({ id: p.id, nombre: p.nombre, precioUsd: getPrecioUsd(p), cant: 1 });
       renderCobro();
     }
 
-    function totalCobro() { return itemsCobro.reduce((a, i) => a + i.precioBs * i.cant, 0); }
+    function totalCobro() {
+      return itemsCobro.reduce((a, i) => a + Number(i.precioUsd || 0) * tasaBcv * Number(i.cant || 1), 0);
+    }
 
     function renderCobro() {
-      document.getElementById('tbody-cobro').innerHTML = itemsCobro.map(i => `
-        <tr><td>${esc(i.nombre)}</td><td>${i.cant}</td><td>${fmt(i.precioBs * i.cant)}</td><td><button type="button" class="btn btn-danger" onclick="itemsCobro=itemsCobro.filter(x=>x.id!=='${i.id}'); renderCobro();">✕</button></td></tr>
-      `).join('');
+      const frag = document.createDocumentFragment();
+      itemsCobro.forEach(i => {
+        const subBs = Number(i.precioUsd || 0) * tasaBcv * Number(i.cant || 1);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${esc(i.nombre)}</td><td>${i.cant}</td><td>${fmt(subBs)}</td><td><button type="button" class="btn btn-danger" onclick="itemsCobro=itemsCobro.filter(x=>x.id!=='${i.id}'); renderCobro();">✕</button></td>`;
+        frag.appendChild(tr);
+      });
+      document.getElementById('tbody-cobro').replaceChildren(frag);
       document.getElementById('total-cobro').textContent = `TOTAL: ${fmt(totalCobro())}`;
       calcVuelto();
     }
@@ -254,9 +303,17 @@
       e.preventDefault();
       const cedula = e.target.value.trim().toUpperCase();
       if (!cedula) return;
+
+      if (clientesCache.has(cedula)) {
+        clienteCobro = clientesCache.get(cedula);
+        document.getElementById('c-cliente').value = clienteCobro.nombre;
+        return;
+      }
+
       const snap = await db.collection('clientes').where('cedula', '==', cedula).limit(1).get();
       if (!snap.empty) {
         clienteCobro = snap.docs[0].data();
+        clientesCache.set(cedula, clienteCobro);
         document.getElementById('c-cliente').value = clienteCobro.nombre;
       } else {
         document.getElementById('m-cedula').value = cedula;
@@ -274,6 +331,7 @@
       const telefono = document.getElementById('m-telefono').value.trim();
       if (!nombre) return alert('Ingresa nombre.');
       clienteCobro = { cedula, nombre, telefono };
+      clientesCache.set(cedula, clienteCobro);
       await db.collection('clientes').doc(cedula).set(clienteCobro, { merge: true });
       document.getElementById('c-cliente').value = nombre;
       cerrarModal();
@@ -281,7 +339,14 @@
 
     async function cobrarPedido() {
       if (!itemsCobro.length) return alert('No hay ítems para cobrar.');
-      const totalBs = totalCobro();
+      const itemsSnap = itemsCobro.map(i => ({
+        id: i.id,
+        nombre: i.nombre,
+        cant: Number(i.cant || 1),
+        precioUsd: Number(i.precioUsd || 0),
+        precioBs: Number(i.precioUsd || 0) * tasaBcv
+      }));
+      const totalBs = itemsSnap.reduce((a, i) => a + i.precioBs * i.cant, 0);
       const metodo = document.getElementById('c-metodo').value;
       const venta = {
         nro: 'N-' + Date.now().toString().slice(-6),
@@ -291,7 +356,7 @@
           cedula: document.getElementById('c-cedula').value.trim().toUpperCase() || 'CONTADO',
           nombre: document.getElementById('c-cliente').value.trim().toUpperCase() || 'CONSUMIDOR FINAL'
         },
-        items: itemsCobro,
+        items: itemsSnap,
         pagos: [{ metodo, montoBs: totalBs }],
         totalBs,
         tasaBcv
