@@ -460,12 +460,13 @@
   .wrap { width: 76mm; margin: 0; padding: 1mm 2mm 0 2mm; }
   .ticket-logo {
     display: block;
-    width: 36mm;
-    max-width: 36mm;
+    width: auto;
+    max-width: 24mm;
+    max-height: 16mm;
     height: auto;
     margin: 0 auto 4px;
-    mix-blend-mode: multiply;
-    filter: grayscale(100%) contrast(180%);
+    object-fit: contain;
+    filter: invert(1) grayscale(100%) contrast(240%);
   }
   .ticket-center { text-align: center; }
   .ticket-bold { font-weight: 900; }
