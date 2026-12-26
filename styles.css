@@ -120,9 +120,29 @@ th { background: #f8fafc; color: var(--muted); font-weight: 700; }
 
 @page { size: 80mm auto; margin: 0; }
 @media print {
-  body { background: #fff; }
-  #login-root, .topbar, .pos-filtros, .modal-backdrop, .card:not(:has(#ticket-area)) { display: none !important; }
-  .container { margin: 0; padding: 0; max-width: none; display: block; }
-  .card { border: none; box-shadow: none; padding: 0; margin: 0; }
-  #ticket-area { width: 72mm; border: none; padding: 2mm; margin: 0; }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    width: 80mm !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  #ticket-area,
+  #ticket-area * {
+    visibility: visible !important;
+  }
+  #ticket-area {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 76mm !important;
+    max-width: 76mm !important;
+    margin: 0 !important;
+    padding: 2mm 3mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
 }
