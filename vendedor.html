@@ -3,262 +3,171 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Vendedor - POS</title>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <title>Vendedor · Moto Repuestos Jesús DD</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div id="login-root"></div>
-
-  <div id="app-content" style="display:none;">
-    <div class="topbar">
-      <h1>Mostrador / Vendedor <span class="badge" id="tasa-badge">Tasa: --</span></h1>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span id="estado-sync" style="font-size:0.85rem;color:#d1d5db;">Conectando...</span>
-        <button class="secondary sm" onclick="cerrarSesionRol('vendedor')">Bloquear</button>
-      </div>
+  <header class="topbar">
+    <div class="topbar-title">
+      <strong>Vendedor · Moto Repuestos Jesús DD</strong>
+      <span>RIF: J-50448098-3 · Tel: 0424-2480971 · Solo Bs.</span>
     </div>
-
-    <div class="container">
-      <div class="card" style="display:flex;flex-wrap:wrap;align-items:end;gap:12px;">
-        <div style="min-width:220px;">
-          <label>Perfil de vendedor activo</label>
-          <select id="vendedor-select" style="margin:0;"></select>
-        </div>
-        <div style="display:flex;gap:6px;align-items:end;">
-          <input id="nuevo-vendedor" placeholder="Nuevo vendedor" style="margin:0;width:180px;">
-          <button class="secondary" onclick="crearVendedor()">+ Perfil</button>
-        </div>
+    <div class="topbar-actions">
+      <div class="tasa-pill">
+        <label for="tasa-bcv">Tasa BCV</label>
+        <input id="tasa-bcv" type="number" step="0.01" value="50.00" onchange="renderPedido()">
       </div>
-
-      <div class="grid-2">
-        <div>
-          <div class="card">
-            <h2>Buscador de Inventario</h2>
-            <input id="buscar-prod" placeholder="Buscar por código, nombre o categoría..." oninput="renderProductos()">
-            <div style="overflow-x:auto;">
-              <table>
-                <thead>
-                  <tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Stock</th><th class="text-right">Precio ($)</th><th class="text-right">Precio (Bs)</th><th></th></tr>
-                </thead>
-                <tbody id="tabla-prod"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card">
-            <h2>Agregar Nuevo Producto</h2>
-            <div class="grid-3">
-              <div><label>Código / SKU</label><input id="p-id" placeholder="P-005"></div>
-              <div><label>Nombre</label><input id="p-nombre" placeholder="Ej. Correa de tiempo"></div>
-              <div><label>Categoría</label><select id="p-cat"></select></div>
-            </div>
-            <div class="grid-4">
-              <div><label>Stock</label><input id="p-stock" type="number" value="10"></div>
-              <div><label>Stock Mín.</label><input id="p-min" type="number" value="3"></div>
-              <div><label>Costo ($)</label><input id="p-costo" type="number" step="0.01" value="0"></div>
-              <div><label>Precio Venta ($)</label><input id="p-precio" type="number" step="0.01" value="0"></div>
-            </div>
-            <button onclick="guardarProducto()">Guardar Producto</button>
-          </div>
-        </div>
-
-        <div>
-          <div class="card">
-            <h2>Cliente (Buscador por Cédula)</h2>
-            <div style="display:flex;gap:6px;">
-              <input id="c-cedula" placeholder="Ej. V-12345678" style="margin:0;">
-              <button class="secondary" onclick="buscarCliente()">Buscar</button>
-            </div>
-            <div class="grid-2" style="margin-top:8px;">
-              <div><label>Nombre</label><input id="c-nombre"></div>
-              <div><label>Teléfono</label><input id="c-tel"></div>
-            </div>
-            <label>Ubicación / Dirección</label>
-            <input id="c-ubi">
-            <label>Notas</label>
-            <input id="c-notas" placeholder="Opcional">
-            <button class="secondary sm" onclick="guardarCliente()">Guardar / Actualizar Cliente</button>
-          </div>
-
-          <div class="card">
-            <h2>Pedido Actual (Enviar a Caja)</h2>
-            <table>
-              <thead><tr><th>Producto</th><th>Cant.</th><th class="text-right">Subtotal ($)</th><th></th></tr></thead>
-              <tbody id="tabla-carrito"></tbody>
-            </table>
-            <div style="margin:12px 0;text-align:right;font-size:1.1rem;font-weight:800;">
-              Total: $<span id="cart-usd">0.00</span> | Bs <span id="cart-bs">0.00</span>
-            </div>
-            <button class="success" style="width:100%;" onclick="enviarACaja()">Enviar Pedido a Cajera</button>
-          </div>
-        </div>
-      </div>
+      <a href="manual.html" class="btn-manual-link">Manual</a>
     </div>
-  </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="pos-filtros">
+        <input id="buscar-producto" type="search" placeholder="Buscar producto, código o moto..." oninput="renderProductos()">
+        <select id="filtro-categoria" onchange="renderProductos()">
+          <option value="">Todas las categorías</option>
+          <option value="Universal">Universal</option>
+          <option value="Motor">Motor</option>
+          <option value="Frenos">Frenos</option>
+          <option value="Eléctrico">Eléctrico</option>
+          <option value="Transmisión">Transmisión</option>
+          <option value="Aceites">Aceites</option>
+          <option value="Cauchos">Cauchos</option>
+        </select>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Categoría</th>
+            <th>Stock</th>
+            <th>Precio (Bs.)</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody-productos"></tbody>
+      </table>
+    </section>
+
+    <aside class="card">
+      <h3 style="margin:0 0 8px;">Pedido para Caja (Bs.)</h3>
+      <input id="cliente-nombre" class="campo" type="text" placeholder="Cliente / Consumidor Final">
+      <input id="cliente-cedula" class="campo" type="text" placeholder="C.I. / RIF">
+      <table>
+        <thead>
+          <tr><th>Ítem</th><th>Cant.</th><th>Subtotal</th><th></th></tr>
+        </thead>
+        <tbody id="tbody-pedido"></tbody>
+      </table>
+      <div class="total-bs" id="total-pedido">TOTAL: Bs. 0,00</div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-ok" style="flex:1;" onclick="enviarACaja()">Enviar a Caja</button>
+        <button type="button" class="btn btn-ghost" onclick="pedido=[]; renderPedido();">Limpiar</button>
+      </div>
+    </aside>
+  </main>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=3"></script>
   <script>
-    let carrito = [];
+    const FIREBASE_CONFIG = {
+      apiKey: "TU_API_KEY",
+      authDomain: "TU_PROYECTO.firebaseapp.com",
+      projectId: "TU_PROYECTO",
+      storageBucket: "TU_PROYECTO.appspot.com",
+      messagingSenderId: "TU_SENDER_ID",
+      appId: "TU_APP_ID"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    const db = firebase.firestore();
 
-    function renderVendedores() {
-      const state = loadState();
-      const sel = document.getElementById('vendedor-select');
-      const prev = sel.value;
-      sel.innerHTML = state.vendedores.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
-      if (prev && state.vendedores.includes(prev)) sel.value = prev;
+    let productos = [];
+    let pedido = [];
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
     }
-
-    function crearVendedor() {
-      const nombre = document.getElementById('nuevo-vendedor').value.trim();
-      if (!nombre) return;
-      const state = normalizeState(loadState());
-      if (!state.vendedores.includes(nombre)) {
-        state.vendedores.push(nombre);
-        saveState(state);
-      }
-      document.getElementById('nuevo-vendedor').value = '';
-      renderVendedores();
-      document.getElementById('vendedor-select').value = nombre;
+    function fmtBs(n) {
+      return 'Bs. ' + Number(n || 0).toLocaleString('es-VE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+    function getTasa() {
+      return Number(document.getElementById('tasa-bcv').value || 1);
+    }
+    function precioBs(p) {
+      return p.precioBs != null ? Number(p.precioBs) : Number(p.precio || 0) * getTasa();
     }
 
     function renderProductos() {
-      const state = loadState();
-      const q = document.getElementById('buscar-prod').value.toLowerCase();
-      const filtrados = state.productos.filter(p =>
-        String(p.id || '').toLowerCase().includes(q) ||
-        String(p.nombre || '').toLowerCase().includes(q) ||
-        String(p.categoria || '').toLowerCase().includes(q)
-      );
-      document.getElementById('tabla-prod').innerHTML = filtrados.map(p => `
+      const q = (document.getElementById('buscar-producto').value || '').toLowerCase().trim();
+      const cat = document.getElementById('filtro-categoria').value;
+      const lista = productos.filter(p => {
+        const c = p.categoria || 'Universal';
+        const txt = `${p.nombre || ''} ${p.codigo || ''} ${p.modelo || ''} ${c}`.toLowerCase();
+        return (!q || txt.includes(q)) && (!cat || c === cat);
+      });
+      document.getElementById('tbody-productos').innerHTML = lista.length ? lista.map(p => `
         <tr>
-          <td>${escapeHtml(p.id)}</td>
-          <td>${escapeHtml(p.nombre)}</td>
-          <td>${escapeHtml(p.categoria)}</td>
-          <td class="${p.stock <= p.min ? 'low-stock' : ''}">${p.stock}</td>
-          <td class="text-right">${fmt(p.precio)}</td>
-          <td class="text-right">${fmt(p.precio * state.tasa)}</td>
-          <td><button class="sm" onclick="addCart('${escapeHtml(p.id)}')" ${p.stock <= 0 ? 'disabled' : ''}>+</button></td>
+          <td><strong>${escapeHtml(p.nombre)}</strong><br><small style="color:#64748b;">${escapeHtml(p.codigo || '')} ${escapeHtml(p.modelo || '')}</small></td>
+          <td><span class="badge">${escapeHtml(p.categoria || 'Universal')}</span></td>
+          <td>${Number(p.stock || 0)}</td>
+          <td><strong>${fmtBs(precioBs(p))}</strong></td>
+          <td><button type="button" class="btn btn-ok" onclick="agregarPedido('${p.id}')">Agregar</button></td>
         </tr>
-      `).join('');
+      `).join('') : '<tr><td colspan="5">Sin productos.</td></tr>';
     }
 
-    function guardarProducto() {
-      const res = agregarProducto({
-        id: document.getElementById('p-id').value,
-        nombre: document.getElementById('p-nombre').value,
-        categoria: document.getElementById('p-cat').value,
-        stock: document.getElementById('p-stock').value,
-        min: document.getElementById('p-min').value,
-        costo: document.getElementById('p-costo').value,
-        precio: document.getElementById('p-precio').value
-      });
-      if (!res.ok) return alert(res.msg);
-      document.getElementById('p-id').value = '';
-      document.getElementById('p-nombre').value = '';
-      alert('Producto agregado.');
-    }
-
-    function buscarCliente() {
-      const c = buscarClientePorCedula(document.getElementById('c-cedula').value);
-      if (!c) return alert('Cliente no encontrado.');
-      document.getElementById('c-nombre').value = c.nombre || '';
-      document.getElementById('c-tel').value = c.telefono || '';
-      document.getElementById('c-ubi').value = c.ubicacion || '';
-      document.getElementById('c-notas').value = c.notas || '';
-    }
-
-    function guardarCliente() {
-      const cedula = document.getElementById('c-cedula').value.trim().toUpperCase();
-      const nombre = document.getElementById('c-nombre').value.trim();
-      if (!cedula || !nombre) return alert('Cédula y nombre son obligatorios.');
-      const state = normalizeState(loadState());
-      const idx = state.clientes.findIndex(c => String(c.cedula || '').toUpperCase() === cedula);
-      const obj = {
-        cedula, nombre,
-        telefono: document.getElementById('c-tel').value.trim(),
-        ubicacion: document.getElementById('c-ubi').value.trim(),
-        notas: document.getElementById('c-notas').value.trim()
-      };
-      if (idx >= 0) state.clientes[idx] = obj;
-      else state.clientes.push(obj);
-      saveState(state);
-      alert('Cliente guardado.');
-    }
-
-    function addCart(id) {
-      const state = loadState();
-      const p = state.productos.find(x => x.id === id);
+    function agregarPedido(id) {
+      const p = productos.find(x => x.id === id);
       if (!p) return;
-      const item = carrito.find(i => i.id === id);
-      if (item) {
-        if (item.cant + 1 > p.stock) return alert('Stock insuficiente.');
-        item.cant++;
-      } else {
-        carrito.push({ id: p.id, nombre: p.nombre, precio: p.precio, costo: p.costo, cant: 1 });
-      }
-      renderCarrito();
+      const ex = pedido.find(x => x.id === id);
+      if (ex) ex.cant += 1;
+      else pedido.push({ id: p.id, nombre: p.nombre, precioBs: precioBs(p), cant: 1 });
+      renderPedido();
     }
 
-    function delCart(idx) { carrito.splice(idx, 1); renderCarrito(); }
-
-    function renderCarrito() {
-      const state = loadState();
+    function renderPedido() {
       let total = 0;
-      document.getElementById('tabla-carrito').innerHTML = carrito.map((i, idx) => {
-        const sub = i.precio * i.cant;
+      document.getElementById('tbody-pedido').innerHTML = pedido.map(i => {
+        const sub = i.precioBs * i.cant;
         total += sub;
-        return `<tr>
-          <td>${escapeHtml(i.nombre)}</td>
-          <td>${i.cant}</td>
-          <td class="text-right">${fmt(sub)}</td>
-          <td><button class="danger sm" onclick="delCart(${idx})">x</button></td>
-        </tr>`;
+        return `<tr><td>${escapeHtml(i.nombre)}</td><td>${i.cant}</td><td>${fmtBs(sub)}</td><td><button type="button" class="btn btn-danger" onclick="pedido=pedido.filter(x=>x.id!=='${i.id}'); renderPedido();">✕</button></td></tr>`;
       }).join('');
-      document.getElementById('cart-usd').textContent = fmt(total);
-      document.getElementById('cart-bs').textContent = fmt(total * state.tasa);
+      document.getElementById('total-pedido').textContent = `TOTAL: ${fmtBs(total)}`;
     }
 
-    function enviarACaja() {
-      if (!carrito.length) return alert('El carrito está vacío.');
-      const state = normalizeState(loadState());
-      for (const item of carrito) {
-        const prod = state.productos.find(p => p.id === item.id);
-        if (!prod || prod.stock < item.cant) {
-          return alert(`Stock insuficiente para ${item.nombre}.`);
-        }
-      }
-      const total = carrito.reduce((s, i) => s + i.precio * i.cant, 0);
-      state.cola.push({
-        id: 'PED-' + Date.now().toString().slice(-5),
-        fecha: new Date().toISOString(),
-        vendedor: document.getElementById('vendedor-select').value,
+    async function enviarACaja() {
+      if (!pedido.length) return alert('Agrega al menos un producto.');
+      const totalBs = pedido.reduce((a, i) => a + i.precioBs * i.cant, 0);
+      await db.collection('pedidos_caja').add({
+        moneda: 'VES',
+        tasaBcv: getTasa(),
         cliente: {
-          cedula: document.getElementById('c-cedula').value.trim().toUpperCase() || 'CONTADO',
-          nombre: document.getElementById('c-nombre').value.trim() || 'CONSUMIDOR FINAL',
-          telefono: document.getElementById('c-tel').value.trim(),
-          ubicacion: document.getElementById('c-ubi').value.trim()
+          nombre: document.getElementById('cliente-nombre').value.trim() || 'CONSUMIDOR FINAL',
+          cedula: document.getElementById('cliente-cedula').value.trim() || 'CONTADO'
         },
-        items: carrito.map(i => ({ ...i })),
-        totalUsd: total
+        items: pedido,
+        totalBs,
+        estado: 'pendiente',
+        fecha: new Date().toISOString()
       });
-      saveState(state);
-      carrito = [];
-      renderCarrito();
-      alert('Pedido enviado a Cajera.');
+      pedido = [];
+      document.getElementById('cliente-nombre').value = '';
+      document.getElementById('cliente-cedula').value = '';
+      renderPedido();
+      alert('Pedido enviado a caja en Bs.');
     }
 
-    exigirPasswordRol('vendedor', 'Vendedor', () => {
-      fillCategoriasSelect('p-cat');
-      startRealtimeSync((state) => {
-        document.getElementById('estado-sync').textContent = 'En línea';
-        document.getElementById('tasa-badge').textContent = `Tasa: ${fmt(state.tasa)} Bs`;
-        renderVendedores();
-        renderProductos();
-        renderCarrito();
-      });
+    db.collection('productos').onSnapshot(snap => {
+      productos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderProductos();
     });
+    renderPedido();
   </script>
 </body>
 </html>
