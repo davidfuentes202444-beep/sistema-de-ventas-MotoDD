@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual · Moto Repuestos Jesús DD</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .manual-wrap { max-width: 820px; margin: 18px auto; padding: 0 14px; }
+    .faq-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+    .faq-q { width: 100%; background: none; border: none; padding: 14px; text-align: left; font-weight: 700; font-size: 14px; cursor: pointer; display: flex; justify-content: space-between; }
+    .faq-a { display: none; padding: 0 14px 14px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .faq-card.open .faq-a { display: block; }
+    .qa-item { margin-top: 10px; padding: 10px 12px; border-left: 3px solid var(--accent); background: #f8fafc; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-title">
+      <strong>Manual de Instrucciones</strong>
+      <span>Moto Repuestos Jesús DD · RIF J-50448098-3 · Tel: 0424-2480971</span>
+    </div>
+    <button type="button" class="btn btn-ghost" onclick="history.back()">Volver</button>
+  </header>
+
+  <main class="manual-wrap">
+    <div class="pos-filtros">
+      <input id="buscar-faq" type="search" placeholder="Busca tu duda (universal, eliminar, bs, ticket)..." oninput="filtrarFaq()">
+    </div>
+    <div id="faq-lista"></div>
+
+    <section class="card" style="margin-top:16px;">
+      <h3 style="margin:0 0 8px;">Preguntas cuando no estés</h3>
+      <textarea id="pregunta-staff" class="campo" style="min-height:76px;" placeholder="Escribe tu pregunta..."></textarea>
+      <button type="button" class="btn btn-manual" onclick="registrarDuda()">Preguntar y guardar</button>
+      <div id="dudas-guardadas"></div>
+    </section>
+  </main>
+
+  <script>
+    const FAQS = [
+      { q: '¿Qué va en la categoría Universal?', a: 'Repuestos o accesorios compatibles con múltiples modelos de motos.' },
+      { q: '¿Cómo se emite la factura?', a: 'Exclusivamente en Bs. según la tasa BCV activa; el ticket indica que no da derecho a crédito fiscal.' },
+      { q: '¿Cómo elimina productos la cajera?', a: 'Busca o filtra el producto en Cajera, pulsa Eliminar y confirma.' },
+      { q: '¿Qué hago si la tickera no imprime?', a: 'Guarda el comprobante como PDF para no frenar la cola y avisa al 0424-2480971.' }
+    ];
+
+    function filtrarFaq() {
+      const q = (document.getElementById('buscar-faq').value || '').toLowerCase().trim();
+      const lista = FAQS.filter(x => x.q.toLowerCase().includes(q) || x.a.toLowerCase().includes(q));
+      document.getElementById('faq-lista').innerHTML = lista.map((x, i) => `
+        <div class="faq-card" id="faq-${i}">
+          <button type="button" class="faq-q" onclick="document.getElementById('faq-${i}').classList.toggle('open')">
+            <span>${x.q}</span><span>+</span>
+          </button>
+          <div class="faq-a">${x.a}</div>
+        </div>
+      `).join('') || '<div class="card">Sin resultados. Escribe tu pregunta abajo.</div>';
+    }
+
+    function responderAuto(txt) {
+      const s = txt.toLowerCase();
+      if (s.includes('eliminar')) return 'Solo Cajera puede eliminar desde el inventario previa confirmación.';
+      if (s.includes('universal')) return 'Usa la categoría Universal para repuestos multi-modelo.';
+      if (s.includes('bs') || s.includes('tasa')) return 'La facturación es 100% en Bs. según la tasa BCV.';
+      return 'Guardada para revisión. Para urgencias llama al 0424-2480971.';
+    }
+
+    function pintarDudas() {
+      const arr = JSON.parse(localStorage.getItem('moto_dd_dudas') || '[]');
+      document.getElementById('dudas-guardadas').innerHTML = arr.map(d => `
+        <div class="qa-item"><strong>P:</strong> ${d.p}<br><strong>R:</strong> ${d.r}</div>
+      `).join('');
+    }
+
+    function registrarDuda() {
+      const el = document.getElementById('pregunta-staff');
+      const p = el.value.trim();
+      if (!p) return;
+      const arr = JSON.parse(localStorage.getItem('moto_dd_dudas') || '[]');
+      arr.unshift({ p, r: responderAuto(p) });
+      localStorage.setItem('moto_dd_dudas', JSON.stringify(arr));
+      el.value = '';
+      pintarDudas();
+    }
+
+    filtrarFaq();
+    pintarDudas();
+  </script>
+</body>
+</html>
