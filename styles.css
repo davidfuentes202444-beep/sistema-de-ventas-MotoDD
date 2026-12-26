@@ -122,7 +122,16 @@ th { background: #f8fafc; color: var(--muted); font-weight: 700; }
   line-height: 1.25;
   color: #000;
 }
-.ticket-logo { display: block; width: 100%; max-width: 68mm; height: auto; margin: 0 auto 6px; filter: grayscale(100%) contrast(220%); }
+.ticket-logo {
+  display: block;
+  width: auto;
+  max-width: 24mm;
+  max-height: 16mm;
+  height: auto;
+  margin: 0 auto 4px;
+  object-fit: contain;
+  filter: invert(1) grayscale(100%) contrast(240%);
+}
 .ticket-center { text-align: center; }
 .ticket-bold { font-weight: 900; }
 .ticket-line { border-top: 1px dashed #000; margin: 6px 0; }
