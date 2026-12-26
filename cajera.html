@@ -132,6 +132,7 @@
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.firestore();
 
+    const CORRELATIVO_LOCAL_KEY = 'mrjdd_correlativo_ventas_v1';
     let tasaBcv = 50;
     let productos = [];
     let pedidos = [];
@@ -397,6 +398,31 @@
       cerrarModal();
     }
 
+    function siguienteNumeroLocal() {
+      const actual = Number(localStorage.getItem(CORRELATIVO_LOCAL_KEY) || 0);
+      const next = actual + 1;
+      localStorage.setItem(CORRELATIVO_LOCAL_KEY, String(next));
+      return next;
+    }
+
+    async function siguienteNumeroCorrelativo() {
+      const ref = db.collection('config').doc('correlativo_ventas');
+      try {
+        const nuevo = await db.runTransaction(async tx => {
+          const doc = await tx.get(ref);
+          const actual = doc.exists && Number(doc.data().ultimo) >= 0 ? Number(doc.data().ultimo) : 0;
+          const next = actual + 1;
+          tx.set(ref, { ultimo: next, actualizadoEn: new Date().toISOString() }, { merge: true });
+          return next;
+        });
+        localStorage.setItem(CORRELATIVO_LOCAL_KEY, String(nuevo));
+        return 'N-' + String(nuevo).padStart(6, '0');
+      } catch (_) {
+        const fallback = siguienteNumeroLocal();
+        return 'N-' + String(fallback).padStart(6, '0');
+      }
+    }
+
     function imprimirTicket80mm(htmlInterno) {
       const old = document.getElementById('frame-ticket-80mm');
       if (old) old.remove();
@@ -432,7 +458,15 @@
     line-height: 1.22;
   }
   .wrap { width: 76mm; margin: 0; padding: 1mm 2mm 0 2mm; }
-  .ticket-logo { display: block; width: 100%; max-width: 68mm; height: auto; margin: 0 auto 4px; filter: grayscale(100%) contrast(220%); }
+  .ticket-logo {
+    display: block;
+    width: 36mm;
+    max-width: 36mm;
+    height: auto;
+    margin: 0 auto 4px;
+    mix-blend-mode: multiply;
+    filter: grayscale(100%) contrast(180%);
+  }
   .ticket-center { text-align: center; }
   .ticket-bold { font-weight: 900; }
   .ticket-line { border-top: 1px dashed #000; margin: 5px 0; }
@@ -479,8 +513,10 @@
       const recibidoBs = recibidoRaw > 0 ? (moneda === 'USD' ? recibidoRaw * tasaBcv : recibidoRaw) : totalBs;
       const vueltoBs = recibidoRaw > 0 ? Math.max(0, recibidoBs - totalBs) : 0;
 
+      const nroCorrelativo = await siguienteNumeroCorrelativo();
+
       const venta = {
-        nro: 'N-' + Date.now().toString().slice(-6),
+        nro: nroCorrelativo,
         fecha: new Date().toISOString(),
         vendedor: 'CAJERA',
         cliente: {
@@ -519,8 +555,7 @@
           ${venta.items.map(i => `<div class="ticket-row"><span>${i.cant}x ${esc(i.nombre)}</span><span>${fmt(i.precioBs * i.cant)}</span></div>`).join('')}
           <div class="ticket-line"></div>
           <div class="ticket-total"><span>TOTAL</span><span>${fmt(venta.totalBs)}</span></div>
-          <div class="ticket-row"><span>Ref. Divisa (BCV ${tasaBcv.toFixed(2)})</span><span>${fmtUsd(venta.totalUsd)}</span></div>
-          ${venta.pagos.map(p => `<div class="ticket-row"><span>${esc(p.metodo)}</span><span>${p.moneda === 'USD' ? fmtUsd(p.montoUsd) : fmt(p.montoBs)}</span></div>`).join('')}
+          ${venta.pagos.map(p => `<div class="ticket-row"><span>${esc(p.metodo)}</span><span>${fmt(p.montoBs)}</span></div>`).join('')}
           ${vueltoBs > 0 ? `<div class="ticket-row"><span>VUELTO</span><span>${fmt(vueltoBs)}</span></div>` : ''}
           <div class="ticket-line"></div>
           <div class="ticket-small-note">no da derecho a crédito fiscal</div>
