@@ -3,238 +3,255 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cajera - POS</title>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <title>Cajera · Moto Repuestos Jesús DD</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div id="login-root"></div>
-
-  <div id="app-content" style="display:none;">
-    <div class="topbar">
-      <h1>Caja / Cajera</h1>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span id="estado-sync" style="font-size:0.85rem;color:#d1d5db;">Conectando...</span>
-        <button class="secondary sm" onclick="cerrarSesionRol('cajera')">Bloquear</button>
-      </div>
+  <header class="topbar">
+    <div class="topbar-title">
+      <strong>Cajera · Moto Repuestos Jesús DD</strong>
+      <span>RIF: J-50448098-3 · Tel: 0424-2480971 · Solo Bs.</span>
     </div>
-
-    <div class="container">
-      <div class="card" style="display:flex;flex-wrap:wrap;align-items:end;gap:12px;">
-        <div style="width:200px;">
-          <label>Tasa del día (Bs / $)</label>
-          <input id="input-tasa" type="number" step="0.01" style="margin:0;">
-        </div>
-        <button onclick="actualizarTasa()">Actualizar Tasa</button>
+    <div class="topbar-actions">
+      <div class="tasa-pill">
+        <label for="tasa-bcv">Tasa BCV</label>
+        <input id="tasa-bcv" type="number" step="0.01" value="50.00" onchange="renderFactura()">
       </div>
-
-      <div class="grid-2">
-        <div>
-          <div class="card">
-            <h2>Pedidos Pendientes por Cobrar</h2>
-            <table>
-              <thead><tr><th>Pedido</th><th>Vendedor</th><th>Cliente</th><th class="text-right">Total ($)</th><th></th></tr></thead>
-              <tbody id="tabla-cola"></tbody>
-            </table>
-          </div>
-
-          <div class="card" id="panel-cobro" style="display:none;">
-            <h2>Cobrar Pedido <span id="cobro-id"></span></h2>
-            <p id="cobro-info" style="font-size:0.88rem;color:var(--muted);"></p>
-            <div class="kpi" style="margin-bottom:10px;">
-              <div class="label">Total a cobrar</div>
-              <div class="value">$<span id="cobro-usd">0.00</span> / Bs <span id="cobro-bs">0.00</span></div>
-            </div>
-            <label>Método de pago</label>
-            <select id="pago-metodo"></select>
-            <label>Monto pagado en ese método</label>
-            <div style="display:flex;gap:6px;">
-              <input id="pago-monto" type="number" step="0.01" placeholder="Monto" style="margin:0;">
-              <button class="secondary" onclick="agregarPago()">Agregar Pago</button>
-            </div>
-            <ul id="lista-pagos" style="font-size:0.88rem;padding-left:18px;"></ul>
-            <button class="success" style="width:100%;" onclick="confirmarCobro()">Confirmar Cobro e Imprimir Ticket</button>
-          </div>
-
-          <div class="card">
-            <h2>Cierre de Caja (Ventas de Hoy)</h2>
-            <div id="cierre-resumen"></div>
-          </div>
-        </div>
-
-        <div>
-          <div class="card">
-            <h2>Vista Previa Tickera (80mm)</h2>
-            <div id="ticket-area">
-              <div id="ticket-body" class="ticket-center" style="color:#555;">Cobra un pedido para generar el ticket.</div>
-            </div>
-            <button class="secondary" style="width:100%;margin-top:10px;" onclick="window.print()">Imprimir Tickera</button>
-          </div>
-
-          <div class="card">
-            <h2>Agregar Nuevo Producto (Cajera)</h2>
-            <div class="grid-2">
-              <div><label>Código</label><input id="cp-id"></div>
-              <div><label>Nombre</label><input id="cp-nombre"></div>
-            </div>
-            <label>Categoría</label><select id="cp-cat"></select>
-            <div class="grid-3">
-              <div><label>Stock</label><input id="cp-stock" type="number" value="10"></div>
-              <div><label>Costo ($)</label><input id="cp-costo" type="number" step="0.01" value="0"></div>
-              <div><label>Precio ($)</label><input id="cp-precio" type="number" step="0.01" value="0"></div>
-            </div>
-            <button onclick="guardarProdCajera()">Guardar Producto</button>
-          </div>
-        </div>
-      </div>
+      <a href="manual.html" class="btn-manual-link">Manual</a>
     </div>
-  </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="pos-filtros">
+        <input id="buscar-producto" type="search" placeholder="Buscar producto, código o moto..." oninput="renderProductos()">
+        <select id="filtro-categoria" onchange="renderProductos()">
+          <option value="">Todas las categorías</option>
+          <option value="Universal">Universal</option>
+          <option value="Motor">Motor</option>
+          <option value="Frenos">Frenos</option>
+          <option value="Eléctrico">Eléctrico</option>
+          <option value="Transmisión">Transmisión</option>
+          <option value="Aceites">Aceites</option>
+          <option value="Cauchos">Cauchos</option>
+        </select>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Categoría</th>
+            <th>Stock</th>
+            <th>Precio (Bs.)</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-productos"></tbody>
+      </table>
+    </section>
+
+    <aside class="card">
+      <h3 style="margin:0 0 8px;">Cobro en Bs.</h3>
+      <input id="cliente-nombre" class="campo" type="text" placeholder="Cliente / Consumidor Final">
+      <input id="cliente-cedula" class="campo" type="text" placeholder="C.I. / RIF">
+      <select id="metodo-pago" class="campo">
+        <option value="Efectivo Bs.">Efectivo Bs.</option>
+        <option value="Pago Móvil">Pago Móvil</option>
+        <option value="Punto de Venta">Punto de Venta</option>
+        <option value="Transferencia Bs.">Transferencia Bs.</option>
+      </select>
+      <table>
+        <thead>
+          <tr><th>Ítem</th><th>Cant.</th><th>Subtotal</th><th></th></tr>
+        </thead>
+        <tbody id="tbody-factura"></tbody>
+      </table>
+      <div class="total-bs" id="total-factura">TOTAL: Bs. 0,00</div>
+      <button type="button" class="btn btn-ok" style="width:100%;" onclick="cobrarEImprimir()">Cobrar y Generar Ticket</button>
+
+      <div id="ticket-area">
+        <div id="ticket-body" class="ticket-center" style="color:#555;">Cobra un pedido para generar el ticket.</div>
+      </div>
+    </aside>
+  </main>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=3"></script>
   <script>
-    let pedidoActualId = null;
-    let pagos = [];
-    let tasaEditando = false;
+    const FIREBASE_CONFIG = {
+      apiKey: "TU_API_KEY",
+      authDomain: "TU_PROYECTO.firebaseapp.com",
+      projectId: "TU_PROYECTO",
+      storageBucket: "TU_PROYECTO.appspot.com",
+      messagingSenderId: "TU_SENDER_ID",
+      appId: "TU_APP_ID"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    const db = firebase.firestore();
 
-    function actualizarTasa() {
-      const val = parseNum(document.getElementById('input-tasa').value, 0);
-      if (val <= 0) return alert('Tasa inválida.');
-      const state = normalizeState(loadState());
-      state.tasa = val;
-      saveState(state);
-      tasaEditando = false;
-      alert('Tasa actualizada.');
+    let productos = [];
+    let factura = [];
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
     }
-
-    function cargarCola() {
-      const state = loadState();
-      document.getElementById('tabla-cola').innerHTML = state.cola.length
-        ? state.cola.map((p) => `
-          <tr>
-            <td>${escapeHtml(p.id)}</td>
-            <td>${escapeHtml(p.vendedor)}</td>
-            <td>${escapeHtml(p.cliente?.nombre || '')} (${escapeHtml(p.cliente?.cedula || '')})</td>
-            <td class="text-right">${fmt(p.totalUsd)}</td>
-            <td><button class="sm" onclick="seleccionarPedido('${escapeHtml(p.id)}')">Cobrar</button></td>
-          </tr>`).join('')
-        : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No hay pedidos pendientes.</td></tr>';
-    }
-
-    function seleccionarPedido(id) {
-      const state = loadState();
-      const pedido = state.cola.find(p => p.id === id);
-      if (!pedido) return;
-      pedidoActualId = pedido.id;
-      pagos = [];
-      document.getElementById('panel-cobro').style.display = 'block';
-      document.getElementById('cobro-id').textContent = pedido.id;
-      document.getElementById('cobro-info').textContent = `Vendedor: ${pedido.vendedor} | Cliente: ${pedido.cliente?.nombre || ''} (${pedido.cliente?.cedula || ''})`;
-      document.getElementById('cobro-usd').textContent = fmt(pedido.totalUsd);
-      document.getElementById('cobro-bs').textContent = fmt(pedido.totalUsd * state.tasa);
-      document.getElementById('lista-pagos').innerHTML = '';
-    }
-
-    function agregarPago() {
-      const metodo = document.getElementById('pago-metodo').value;
-      const monto = parseNum(document.getElementById('pago-monto').value, 0);
-      if (monto <= 0) return;
-      pagos.push({ metodo, monto });
-      document.getElementById('pago-monto').value = '';
-      document.getElementById('lista-pagos').innerHTML = pagos.map(p => `<li>${escapeHtml(p.metodo)}: ${fmt(p.monto)}</li>`).join('');
-    }
-
-    function confirmarCobro() {
-      if (!pedidoActualId) return;
-      if (!pagos.length) return alert('Agrega al menos un método de pago.');
-      const state = normalizeState(loadState());
-      const idx = state.cola.findIndex(p => p.id === pedidoActualId);
-      if (idx < 0) return alert('El pedido ya no está en la cola.');
-      const pedidoActual = state.cola[idx];
-
-      const sumaPagos = pagos.reduce((s, p) => s + p.monto, 0);
-      if (sumaPagos + 0.01 < Number(pedidoActual.totalUsd || 0)) {
-        return alert(`Falta por cubrir: $${fmt(Number(pedidoActual.totalUsd || 0) - sumaPagos)}`);
-      }
-
-      const num = String(state.correlativo++).padStart(5, '0');
-      (pedidoActual.items || []).forEach(item => {
-        const prod = state.productos.find(p => p.id === item.id);
-        if (prod) prod.stock = Math.max(0, Number(prod.stock || 0) - Number(item.cant || 0));
+    function fmt(n) {
+      return 'Bs. ' + Number(n || 0).toLocaleString('es-VE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
       });
+    }
+    function getTasa() {
+      return Number(document.getElementById('tasa-bcv').value || 1);
+    }
+    function precioBs(p) {
+      return p.precioBs != null ? Number(p.precioBs) : Number(p.precio || 0) * getTasa();
+    }
 
-      const venta = {
-        nro: num,
-        fecha: new Date().toISOString(),
-        vendedor: pedidoActual.vendedor,
-        cliente: pedidoActual.cliente,
-        items: pedidoActual.items,
-        totalUsd: pedidoActual.totalUsd,
-        pagos: [...pagos]
-      };
-      state.ventas.push(venta);
-      state.cola.splice(idx, 1);
-      saveState(state);
+    function renderProductos() {
+      const q = (document.getElementById('buscar-producto').value || '').toLowerCase().trim();
+      const cat = document.getElementById('filtro-categoria').value;
+      const lista = productos.filter(p => {
+        const c = p.categoria || 'Universal';
+        const txt = `${p.nombre || ''} ${p.codigo || ''} ${p.modelo || ''} ${c}`.toLowerCase();
+        return (!q || txt.includes(q)) && (!cat || c === cat);
+      });
+      document.getElementById('tbody-productos').innerHTML = lista.length ? lista.map(p => `
+        <tr>
+          <td><strong>${escapeHtml(p.nombre)}</strong><br><small style="color:#64748b;">${escapeHtml(p.codigo || '')} ${escapeHtml(p.modelo || '')}</small></td>
+          <td><span class="badge">${escapeHtml(p.categoria || 'Universal')}</span></td>
+          <td>${Number(p.stock || 0)}</td>
+          <td><strong>${fmt(precioBs(p))}</strong></td>
+          <td style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-ok" onclick="agregarFactura('${p.id}')">Facturar</button>
+            <button type="button" class="btn btn-danger" onclick="eliminarProducto('${p.id}', '${escapeHtml(p.nombre)}')">Eliminar</button>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="5">Sin productos.</td></tr>';
+    }
 
-      renderTicket(venta);
-      document.getElementById('panel-cobro').style.display = 'none';
-      pedidoActualId = null;
-      pagos = [];
+    async function eliminarProducto(id, nombre) {
+      if (!confirm(`¿Eliminar "${nombre}" del inventario?`)) return;
+      try {
+        await db.collection('productos').doc(id).delete();
+        productos = productos.filter(p => p.id !== id);
+        factura = factura.filter(i => i.id !== id);
+        renderProductos();
+        renderFactura();
+      } catch (e) {
+        console.error(e);
+        alert('No se pudo eliminar el producto.');
+      }
+    }
+
+    function agregarFactura(id) {
+      const p = productos.find(x => x.id === id);
+      if (!p) return;
+      const ex = factura.find(x => x.id === id);
+      if (ex) ex.cant += 1;
+      else factura.push({ id: p.id, nombre: p.nombre, precioBs: precioBs(p), cant: 1 });
+      renderFactura();
+    }
+
+    function renderFactura() {
+      let total = 0;
+      document.getElementById('tbody-factura').innerHTML = factura.map(i => {
+        const sub = i.precioBs * i.cant;
+        total += sub;
+        return `<tr><td>${escapeHtml(i.nombre)}</td><td>${i.cant}</td><td>${fmt(sub)}</td><td><button type="button" class="btn btn-danger" onclick="factura=factura.filter(x=>x.id!=='${i.id}'); renderFactura();">✕</button></td></tr>`;
+      }).join('');
+      document.getElementById('total-factura').textContent = `TOTAL: ${fmt(total)}`;
     }
 
     function renderTicket(v) {
-      document.getElementById('ticket-body').innerHTML = buildTicketHtml(v);
-    }
+      const fechaObj = new Date(v.fecha || Date.now());
+      const fecha = fechaObj.toLocaleDateString('es-VE');
+      const hora = fechaObj.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+      const tasa = Number(v.tasaBcv || getTasa() || 1);
+      const aBs = (m) => (v.moneda === 'VES' ? Number(m || 0) : Number(m || 0) * tasa);
 
-    function renderCierre() {
-      const state = loadState();
-      const hoy = new Date().toISOString().slice(0, 10);
-      const ventasHoy = state.ventas.filter(v => String(v.fecha || '').slice(0, 10) === hoy);
-      const porMetodo = {};
-      METODOS_PAGO.forEach(m => porMetodo[m] = 0);
-      ventasHoy.forEach(v => (v.pagos || []).forEach(p => porMetodo[p.metodo] = (porMetodo[p.metodo] || 0) + Number(p.monto || 0)));
-      const total = ventasHoy.reduce((s, v) => s + Number(v.totalUsd || 0), 0);
-
-      document.getElementById('cierre-resumen').innerHTML = `
-        <p><strong>Notas cobradas hoy:</strong> ${ventasHoy.length} | <strong>Total:</strong> $${fmt(total)}</p>
-        <table>
-          <thead><tr><th>Método de Pago</th><th class="text-right">Monto Recibido</th></tr></thead>
-          <tbody>
-            ${Object.entries(porMetodo).map(([k, val]) => `<tr><td>${escapeHtml(k)}</td><td class="text-right">${fmt(val)}</td></tr>`).join('')}
-          </tbody>
-        </table>
+      document.getElementById('ticket-body').innerHTML = `
+        <div style="text-align:left;color:#000;">
+          <img src="logo.png" alt="Moto Repuestos Jesus DD" class="ticket-logo">
+          <div class="ticket-center">
+            <div class="ticket-bold">MOTO REPUESTOS JESUS DD</div>
+            <div>RIF: J-50448098-3</div>
+            <div>TEL: 0424-2480971</div>
+            <div style="font-size:10px;margin-top:2px;">
+              CALLE CAJIGAL DEL VALLE CASA NRO 09<br>
+              BARRIO LOS CARDONES SAN ANDRES<br>
+              CARACAS DISTRITO CAPITAL<br>
+              ZONA POSTAL 1040
+            </div>
+          </div>
+          <div class="ticket-line"></div>
+          <div>C.I./RIF: ${escapeHtml(v.cliente?.cedula || 'CONTADO')}</div>
+          <div>CLIENTE: ${escapeHtml(v.cliente?.nombre || 'CONSUMIDOR FINAL')}</div>
+          <div>Vendedor: ${escapeHtml(v.vendedor || '')}</div>
+          <div class="ticket-row"><span>Nro. Nota: ${escapeHtml(v.nro || '')}</span></div>
+          <div class="ticket-row">
+            <span>FECHA: ${escapeHtml(fecha)}</span>
+            <span>HORA: ${escapeHtml(hora)}</span>
+          </div>
+          <div class="ticket-line"></div>
+          ${(v.items || []).map(i => `
+            <div class="ticket-row">
+              <span>${i.cant}x ${escapeHtml(i.nombre)}</span>
+              <span>${fmt(i.precioBs != null ? i.precioBs * i.cant : aBs((i.precio || 0) * (i.cant || 1)))}</span>
+            </div>
+          `).join('')}
+          <div class="ticket-line"></div>
+          <div class="ticket-total">
+            <span>TOTAL</span>
+            <span>${fmt(v.totalBs != null ? v.totalBs : aBs(v.totalUsd ?? v.total ?? 0))}</span>
+          </div>
+          ${(v.pagos || []).map(p => `
+            <div class="ticket-row">
+              <span>${escapeHtml(p.metodo)}</span>
+              <span>${fmt(p.montoBs != null ? p.montoBs : aBs(p.monto || 0))}</span>
+            </div>
+          `).join('')}
+          <div class="ticket-line"></div>
+          <div class="ticket-small-note">no da derecho a crédito fiscal</div>
+        </div>
       `;
     }
 
-    function guardarProdCajera() {
-      const res = agregarProducto({
-        id: document.getElementById('cp-id').value,
-        nombre: document.getElementById('cp-nombre').value,
-        categoria: document.getElementById('cp-cat').value,
-        stock: document.getElementById('cp-stock').value,
-        costo: document.getElementById('cp-costo').value,
-        precio: document.getElementById('cp-precio').value
-      });
-      if (!res.ok) return alert(res.msg);
-      document.getElementById('cp-id').value = '';
-      document.getElementById('cp-nombre').value = '';
-      alert('Producto agregado.');
+    async function cobrarEImprimir() {
+      if (!factura.length) return alert('Agrega al menos un producto.');
+      const totalBs = factura.reduce((a, i) => a + i.precioBs * i.cant, 0);
+      const metodo = document.getElementById('metodo-pago').value;
+      const venta = {
+        moneda: 'VES',
+        tasaBcv: getTasa(),
+        nro: 'N-' + Date.now().toString().slice(-6),
+        fecha: new Date().toISOString(),
+        cliente: {
+          nombre: document.getElementById('cliente-nombre').value.trim() || 'CONSUMIDOR FINAL',
+          cedula: document.getElementById('cliente-cedula').value.trim() || 'CONTADO'
+        },
+        items: factura,
+        pagos: [{ metodo, montoBs: totalBs }],
+        totalBs
+      };
+      try {
+        await db.collection('ventas').add(venta);
+      } catch (e) { console.error(e); }
+      renderTicket(venta);
+      window.print();
+      factura = [];
+      document.getElementById('cliente-nombre').value = '';
+      document.getElementById('cliente-cedula').value = '';
+      renderFactura();
     }
 
-    exigirPasswordRol('cajera', 'Cajera', () => {
-      document.getElementById('pago-metodo').innerHTML = METODOS_PAGO.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
-      fillCategoriasSelect('cp-cat');
-      const inputTasa = document.getElementById('input-tasa');
-      inputTasa.addEventListener('focus', () => { tasaEditando = true; });
-      inputTasa.addEventListener('blur', () => { tasaEditando = false; });
-
-      startRealtimeSync((state) => {
-        document.getElementById('estado-sync').textContent = 'En línea';
-        if (!tasaEditando) inputTasa.value = state.tasa;
-        cargarCola();
-        renderCierre();
-      });
+    db.collection('productos').onSnapshot(snap => {
+      productos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderProductos();
     });
+    renderFactura();
   </script>
 </body>
 </html>
