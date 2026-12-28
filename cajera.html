@@ -10,7 +10,7 @@
   <header class="topbar">
     <div class="topbar-title">
       <strong>Cajera · Moto Repuestos Jesús DD</strong>
-      <span>RIF: J-50448098-3 · Tel: 0424-2480971 · Precios en Bs. · Cobro Bs. y Divisa</span>
+      <span>RIF: J-50448098-3 · Tel: 0424-2480971 · Precios en Bs. · Cobro Bs., Divisa y Devoluciones</span>
     </div>
     <div class="topbar-actions">
       <div class="tasa-pill">
@@ -27,6 +27,31 @@
     <section class="card">
       <h3 style="margin:0 0 8px;">Pedidos de Vendedor</h3>
       <div id="lista-pedidos"></div>
+
+      <hr style="margin:14px 0; border:none; border-top:1px solid var(--line);">
+      <h3 style="margin:0 0 8px;">Sistema de Devoluciones</h3>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <input id="dev-nro-venta" class="campo" style="margin:0; flex:1; min-width:170px;" type="text" placeholder="Nro de venta (ej. N-000001)">
+        <button type="button" class="btn btn-warn" onclick="buscarVentaDevolucion()">Buscar Venta</button>
+      </div>
+      <div id="dev-panel" style="display:none; border:1px solid var(--line); border-radius:10px; padding:10px; background:#fffbeb; margin-bottom:12px;">
+        <div id="dev-meta" style="font-size:12px; margin-bottom:8px;"></div>
+        <table>
+          <thead><tr><th>Producto</th><th>Comprado</th><th>Dev. Cant.</th><th>Subtotal Bs.</th></tr></thead>
+          <tbody id="tbody-dev-items"></tbody>
+        </table>
+        <input id="dev-motivo" class="campo" style="margin-top:8px;" type="text" placeholder="Motivo de devolución (ej. falla, cambio)">
+        <select id="dev-metodo" class="campo">
+          <option value="Efectivo Bs.">Reintegro Efectivo Bs.</option>
+          <option value="Pago Móvil">Reintegro Pago Móvil</option>
+          <option value="Efectivo Divisa (USD)">Reintegro Divisa (USD)</option>
+          <option value="Nota de Crédito / Cambio">Nota de Crédito / Cambio</option>
+        </select>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-danger" style="flex:1;" onclick="procesarDevolucion()">Confirmar Devolución</button>
+          <button type="button" class="btn btn-ghost" onclick="cancelarDevolucion()">Cancelar</button>
+        </div>
+      </div>
 
       <hr style="margin:14px 0; border:none; border-top:1px solid var(--line);">
       <h3 style="margin:0 0 8px;">Inventario (Precio base en Divisa · Eliminar)</h3>
@@ -160,6 +185,7 @@
     const db = firebase.firestore();
 
     const CORRELATIVO_LOCAL_KEY = 'mrjdd_correlativo_ventas_v1';
+    const DEV_LOCAL_KEY = 'mrjdd_correlativo_dev_v1';
     let tasaBcv = 50;
     let productos = [];
     let pedidos = [];
@@ -168,6 +194,7 @@
     let itemsCobro = [];
     let pagosCobro = [];
     let clienteCobro = { cedula: 'CONTADO', nombre: 'CONSUMIDOR FINAL', telefono: '' };
+    let ventaDevolucion = null;
     let tFiltro = null;
 
     const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
@@ -203,7 +230,7 @@
       const val = Number(document.getElementById('tasa-bcv').value || 0);
       if (val <= 0) return alert('Ingresa una tasa válida.');
       await db.collection('config').doc('tasa_bcv').set({ valor: val, actualizadoEn: new Date().toISOString() }, { merge: true });
-      alert('Tasa BCV actualizada. Todos los precios en Bs. ya se recalcularon.');
+      alert('Tasa BCV actualizada.');
     }
 
     db.collection('clientes').onSnapshot(snap => {
@@ -263,9 +290,7 @@
       if (!p) return;
       pedidoActivoId = p.id;
       itemsCobro = (p.items || []).map(i => ({
-        id: i.id,
-        nombre: i.nombre,
-        cant: Number(i.cant || 1),
+        id: i.id, nombre: i.nombre, cant: Number(i.cant || 1),
         precioUsd: i.precioUsd != null ? Number(i.precioUsd) : (tasaBcv > 0 ? Number(i.precioBs || 0) / tasaBcv : 0)
       }));
       clienteCobro = p.cliente || { cedula: 'CONTADO', nombre: 'CONSUMIDOR FINAL', telefono: '' };
@@ -281,8 +306,7 @@
       const codigo = (document.getElementById('c-codigo').value.trim() || `MRJDD-CAJ-${Math.floor(1000 + Math.random() * 9000)}`).toUpperCase();
       await db.collection('productos').add({
         nombre: document.getElementById('c-nombre').value.trim(),
-        codigo,
-        categoria: cat,
+        codigo, categoria: cat,
         stock: Number(document.getElementById('c-stock').value || 0),
         precioUsd: Number(document.getElementById('c-precio-usd').value || 0)
       });
@@ -299,12 +323,7 @@
       const cat = document.getElementById('filtro-cat').value;
       const filtrados = productos.filter(p => (!cat || p.categoria === cat) && (!q || p._busqueda.includes(q)));
       const vista = filtrados.slice(0, 80);
-
-      document.getElementById('conteo-prod').textContent =
-        filtrados.length > 80
-          ? `Mostrando 80 de ${filtrados.length} repuestos (afina la búsqueda)`
-          : `${filtrados.length} repuestos`;
-
+      document.getElementById('conteo-prod').textContent = filtrados.length > 80 ? `Mostrando 80 de ${filtrados.length} repuestos` : `${filtrados.length} repuestos`;
       const frag = document.createDocumentFragment();
       vista.forEach(p => {
         const tr = document.createElement('tr');
@@ -332,13 +351,8 @@
       renderCobro();
     }
 
-    function totalUsdCobro() {
-      return itemsCobro.reduce((a, i) => a + Number(i.precioUsd || 0) * Number(i.cant || 1), 0);
-    }
-
-    function totalCobro() {
-      return totalUsdCobro() * tasaBcv;
-    }
+    function totalUsdCobro() { return itemsCobro.reduce((a, i) => a + Number(i.precioUsd || 0) * Number(i.cant || 1), 0); }
+    function totalCobro() { return totalUsdCobro() * tasaBcv; }
 
     function agregarPagoLista() {
       const sel = document.getElementById('p-metodo');
@@ -347,10 +361,8 @@
       const montoRaw = Number(document.getElementById('p-monto').value || 0);
       const ref = document.getElementById('p-ref').value.trim();
       if (montoRaw <= 0) return alert('Ingresa un monto mayor a 0.');
-
       const montoBs = moneda === 'USD' ? montoRaw * tasaBcv : montoRaw;
       const montoUsd = moneda === 'USD' ? montoRaw : (tasaBcv > 0 ? montoRaw / tasaBcv : 0);
-
       pagosCobro.push({ metodo, moneda, montoInput: montoRaw, montoBs, montoUsd, ref });
       document.getElementById('p-monto').value = '';
       document.getElementById('p-ref').value = '';
@@ -363,7 +375,6 @@
       const abonadoBs = pagosCobro.reduce((a, p) => a + Number(p.montoBs || 0), 0);
       const vueltoBs = Math.max(0, abonadoBs - totBs);
       const faltanteBs = Math.max(0, totBs - abonadoBs);
-
       if (!pagosCobro.length) {
         el.innerHTML = '<span style="color:var(--muted);">Sin pagos mixtos: se usará el método principal.</span>';
       } else {
@@ -374,13 +385,10 @@
           </div>
         `).join('');
       }
-
       const vEl = document.getElementById('c-vuelto');
       if (pagosCobro.length) {
         vEl.style.color = faltanteBs > 0 ? 'var(--danger)' : 'var(--ok)';
-        vEl.textContent = faltanteBs > 0
-          ? `Abonado: ${fmt(abonadoBs)} · Falta: ${fmt(faltanteBs)}`
-          : `Abonado: ${fmt(abonadoBs)} · Vuelto: ${fmt(vueltoBs)}`;
+        vEl.textContent = faltanteBs > 0 ? `Abonado: ${fmt(abonadoBs)} · Falta: ${fmt(faltanteBs)}` : `Abonado: ${fmt(abonadoBs)} · Vuelto: ${fmt(vueltoBs)}`;
       } else {
         calcVuelto();
       }
@@ -395,42 +403,24 @@
         frag.appendChild(tr);
       });
       document.getElementById('tbody-cobro').replaceChildren(frag);
-      const totBs = totalCobro();
-      const totUsd = totalUsdCobro();
-      document.getElementById('total-cobro').textContent = `TOTAL: ${fmt(totBs)}`;
-      document.getElementById('c-eq-ref').textContent = `Ref. total: ${fmtUsd(totUsd)} (Tasa ${tasaBcv.toFixed(2)})`;
+      document.getElementById('total-cobro').textContent = `TOTAL: ${fmt(totalCobro())}`;
+      document.getElementById('c-eq-ref').textContent = `Ref. total: ${fmtUsd(totalUsdCobro())} (Tasa ${tasaBcv.toFixed(2)})`;
       renderPagosCobro();
     }
 
     function calcVuelto() {
       if (pagosCobro.length) return;
       const rec = Number(document.getElementById('c-monto-recibido').value || 0);
-      const totBs = totalCobro();
-      const totUsd = totalUsdCobro();
       const el = document.getElementById('c-vuelto');
-      if (rec <= 0) {
-        el.style.color = 'var(--ink)';
-        el.textContent = 'Vuelto: Bs. 0,00';
-        return;
-      }
+      if (rec <= 0) { el.style.color = 'var(--ink)'; el.textContent = 'Vuelto: Bs. 0,00'; return; }
       if (monedaMetodoActual() === 'USD') {
-        const difUsd = rec - totUsd;
-        if (difUsd < 0) {
-          el.style.color = 'var(--danger)';
-          el.textContent = `Faltan: ${fmtUsd(Math.abs(difUsd))} (${fmt(Math.abs(difUsd) * tasaBcv)})`;
-        } else {
-          el.style.color = 'var(--ok)';
-          el.textContent = `Vuelto: ${fmt(difUsd * tasaBcv)} (${fmtUsd(difUsd)})`;
-        }
+        const difUsd = rec - totalUsdCobro();
+        el.style.color = difUsd < 0 ? 'var(--danger)' : 'var(--ok)';
+        el.textContent = difUsd < 0 ? `Faltan: ${fmtUsd(Math.abs(difUsd))}` : `Vuelto: ${fmt(difUsd * tasaBcv)} (${fmtUsd(difUsd)})`;
       } else {
-        const difBs = rec - totBs;
-        if (difBs < 0) {
-          el.style.color = 'var(--danger)';
-          el.textContent = `Faltan: ${fmt(Math.abs(difBs))}`;
-        } else {
-          el.style.color = 'var(--ok)';
-          el.textContent = `Vuelto: ${fmt(difBs)}`;
-        }
+        const difBs = rec - totalCobro();
+        el.style.color = difBs < 0 ? 'var(--danger)' : 'var(--ok)';
+        el.textContent = difBs < 0 ? `Faltan: ${fmt(Math.abs(difBs))}` : `Vuelto: ${fmt(difBs)}`;
       }
     }
 
@@ -446,13 +436,11 @@
       e.preventDefault();
       const cedula = e.target.value.trim().toUpperCase();
       if (!cedula) return;
-
       if (clientesCache.has(cedula)) {
         clienteCobro = clientesCache.get(cedula);
         document.getElementById('c-cliente').value = clienteCobro.nombre;
         return;
       }
-
       const snap = await db.collection('clientes').where('cedula', '==', cedula).limit(1).get();
       if (!snap.empty) {
         clienteCobro = snap.docs[0].data();
@@ -478,15 +466,8 @@
       cerrarModal();
     }
 
-    function siguienteNumeroLocal() {
-      const actual = Number(localStorage.getItem(CORRELATIVO_LOCAL_KEY) || 0);
-      const next = actual + 1;
-      localStorage.setItem(CORRELATIVO_LOCAL_KEY, String(next));
-      return next;
-    }
-
-    async function siguienteNumeroCorrelativo() {
-      const ref = db.collection('config').doc('correlativo_ventas');
+    async function siguienteCorrelativo(docId, localKey, prefijo) {
+      const ref = db.collection('config').doc(docId);
       try {
         const nuevo = await db.runTransaction(async tx => {
           const doc = await tx.get(ref);
@@ -495,83 +476,50 @@
           tx.set(ref, { ultimo: next, actualizadoEn: new Date().toISOString() }, { merge: true });
           return next;
         });
-        localStorage.setItem(CORRELATIVO_LOCAL_KEY, String(nuevo));
-        return 'N-' + String(nuevo).padStart(6, '0');
+        localStorage.setItem(localKey, String(nuevo));
+        return prefijo + String(nuevo).padStart(6, '0');
       } catch (_) {
-        return 'N-' + String(siguienteNumeroLocal()).padStart(6, '0');
+        const next = Number(localStorage.getItem(localKey) || 0) + 1;
+        localStorage.setItem(localKey, String(next));
+        return prefijo + String(next).padStart(6, '0');
       }
     }
 
     function imprimirTicket80mm(htmlInterno) {
       const old = document.getElementById('frame-ticket-80mm');
       if (old) old.remove();
-
       const iframe = document.createElement('iframe');
       iframe.id = 'frame-ticket-80mm';
-      iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
-      iframe.style.width = '0';
-      iframe.style.height = '0';
-      iframe.style.border = '0';
+      iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
       document.body.appendChild(iframe);
-
       const logoUrl = new URL('logo.png', location.href).href;
       const doc = iframe.contentWindow.document;
       doc.open();
-      doc.write(`<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<style>
-  @page { size: 80mm auto; margin: 0; }
-  html, body {
-    margin: 0; padding: 0; width: 80mm; background: #fff; color: #000;
-    font-family: 'Courier New', Courier, monospace; font-size: 12px; font-weight: 700; line-height: 1.22;
-  }
-  .wrap { width: 76mm; margin: 0; padding: 1mm 2mm 0 2mm; }
-  .ticket-logo { display: block; width: auto; max-width: 36mm; max-height: 22mm; height: auto; margin: 0 auto 4px; object-fit: contain; }
-  .ticket-center { text-align: center; }
-  .ticket-bold { font-weight: 900; }
-  .ticket-line { border-top: 1px dashed #000; margin: 5px 0; }
-  .ticket-row { display: flex; justify-content: space-between; gap: 4px; }
-  .ticket-total { display: flex; justify-content: space-between; font-size: 14px; font-weight: 900; margin: 3px 0; }
-  .ticket-small-note { text-align: center; font-size: 10px; margin-top: 6px; text-transform: uppercase; }
-</style>
-</head>
-<body>
-  <div class="wrap">${htmlInterno.replace(/src="logo\.png"/g, `src="${logoUrl}"`)}</div>
-</body>
-</html>`);
+      doc.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+        @page { size: 80mm auto; margin: 0; }
+        html, body { margin:0; padding:0; width:80mm; background:#fff; color:#000; font-family:'Courier New',Courier,monospace; font-size:12px; font-weight:700; line-height:1.22; }
+        .wrap { width:76mm; margin:0; padding:1mm 2mm 0 2mm; }
+        .ticket-logo { display:block; width:auto; max-width:36mm; max-height:22mm; height:auto; margin:0 auto 4px; object-fit:contain; }
+        .ticket-center { text-align:center; } .ticket-bold { font-weight:900; }
+        .ticket-line { border-top:1px dashed #000; margin:5px 0; }
+        .ticket-row { display:flex; justify-content:space-between; gap:4px; }
+        .ticket-total { display:flex; justify-content:space-between; font-size:14px; font-weight:900; margin:3px 0; }
+        .ticket-small-note { text-align:center; font-size:10px; margin-top:6px; text-transform:uppercase; }
+      </style></head><body><div class="wrap">${htmlInterno.replace(/src="logo\.png"/g, `src="${logoUrl}"`)}</div></body></html>`);
       doc.close();
-
-      const disparar = () => {
-        iframe.contentWindow.focus();
-        iframe.contentWindow.print();
-        setTimeout(() => iframe.remove(), 1500);
-      };
-
+      const disparar = () => { iframe.contentWindow.focus(); iframe.contentWindow.print(); setTimeout(() => iframe.remove(), 1500); };
       const img = doc.querySelector('img');
-      if (img && !img.complete) {
-        img.onload = disparar;
-        img.onerror = disparar;
-      } else {
-        setTimeout(disparar, 120);
-      }
+      if (img && !img.complete) { img.onload = disparar; img.onerror = disparar; } else { setTimeout(disparar, 120); }
     }
 
     async function cobrarPedido() {
       if (!itemsCobro.length) return alert('No hay ítems para cobrar.');
       const itemsSnap = itemsCobro.map(i => ({
-        id: i.id,
-        nombre: i.nombre,
-        cant: Number(i.cant || 1),
-        precioUsd: Number(i.precioUsd || 0),
-        precioBs: Number(i.precioUsd || 0) * tasaBcv
+        id: i.id, nombre: i.nombre, cant: Number(i.cant || 1),
+        precioUsd: Number(i.precioUsd || 0), precioBs: Number(i.precioUsd || 0) * tasaBcv
       }));
       const totalBs = itemsSnap.reduce((a, i) => a + i.precioBs * i.cant, 0);
       const totalUsd = itemsSnap.reduce((a, i) => a + i.precioUsd * i.cant, 0);
-
       const cedulaFinal = document.getElementById('c-cedula').value.trim().toUpperCase() || 'CONTADO';
       const nombreFinal = document.getElementById('c-cliente').value.trim().toUpperCase() || 'CONSUMIDOR FINAL';
 
@@ -583,37 +531,19 @@
         const moneda = monedaMetodoActual();
         const recibidoRaw = Number(document.getElementById('c-monto-recibido').value || 0);
         const recibidoBs = recibidoRaw > 0 ? (moneda === 'USD' ? recibidoRaw * tasaBcv : recibidoRaw) : totalBs;
-        pagosFinales = [{
-          metodo,
-          moneda,
-          montoInput: moneda === 'USD' ? totalUsd : totalBs,
-          montoBs: totalBs,
-          montoUsd: totalUsd,
-          recibidoBs,
-          ref: ''
-        }];
+        pagosFinales = [{ metodo, moneda, montoInput: moneda === 'USD' ? totalUsd : totalBs, montoBs: totalBs, montoUsd: totalUsd, recibidoBs, ref: '' }];
       }
 
       const abonadoTotalBs = pagosFinales.reduce((a, p) => a + Number(p.montoBs || 0), 0);
       const vueltoBs = Math.max(0, abonadoTotalBs - totalBs);
       const tieneCashea = pagosFinales.some(p => /cashea/i.test(p.metodo));
       const tipoVenta = tieneCashea ? 'Cashea' : (pagosFinales.length > 1 ? 'Mixto' : pagosFinales[0].metodo);
-
-      const nroCorrelativo = await siguienteNumeroCorrelativo();
+      const nroCorrelativo = await siguienteCorrelativo('correlativo_ventas', CORRELATIVO_LOCAL_KEY, 'N-');
 
       const venta = {
-        nro: nroCorrelativo,
-        fecha: new Date().toISOString(),
-        vendedor: 'CAJERA',
-        tipoVenta,
+        nro: nroCorrelativo, fecha: new Date().toISOString(), vendedor: 'CAJERA', tipoVenta,
         cliente: { cedula: cedulaFinal, nombre: nombreFinal, telefono: clienteCobro.telefono || '' },
-        items: itemsSnap,
-        pagos: pagosFinales,
-        abonadoTotalBs,
-        vueltoBs,
-        totalBs,
-        totalUsd,
-        tasaBcv
+        items: itemsSnap, pagos: pagosFinales, abonadoTotalBs, vueltoBs, totalBs, totalUsd, tasaBcv
       };
 
       await db.collection('ventas').add(venta);
@@ -623,16 +553,7 @@
       const htmlTicket = `
         <div style="text-align:left;color:#000;">
           <img src="logo.png" alt="Moto Repuestos Jesus DD" class="ticket-logo" onerror="this.style.display='none'">
-          <div class="ticket-center">
-            <div class="ticket-bold">MOTO REPUESTOS JESUS DD</div>
-            <div>RIF: J-50448098-3</div>
-            <div>TEL: 0424-2480971</div>
-            <div style="font-size:10px;margin-top:2px;">
-              CALLE CAJIGAL DEL VALLE CASA NRO 09<br>
-              BARRIO LOS CARDONES SAN ANDRES<br>
-              CARACAS DISTRITO CAPITAL · ZONA POSTAL 1040
-            </div>
-          </div>
+          <div class="ticket-center"><div class="ticket-bold">MOTO REPUESTOS JESUS DD</div><div>RIF: J-50448098-3</div><div>TEL: 0424-2480971</div></div>
           <div class="ticket-line"></div>
           <div>C.I./RIF: ${esc(venta.cliente.cedula)}</div>
           <div>CLIENTE: ${esc(venta.cliente.nombre)}</div>
@@ -647,15 +568,89 @@
           <div class="ticket-small-note">no da derecho a crédito fiscal</div>
         </div>
       `;
-
       document.getElementById('ticket-body').innerHTML = htmlTicket;
       imprimirTicket80mm(htmlTicket);
 
-      pedidoActivoId = null;
-      itemsCobro = [];
-      pagosCobro = [];
+      pedidoActivoId = null; itemsCobro = []; pagosCobro = [];
       document.getElementById('c-monto-recibido').value = '';
       renderCobro();
+    }
+
+    async function buscarVentaDevolucion() {
+      const nro = document.getElementById('dev-nro-venta').value.trim().toUpperCase();
+      if (!nro) return alert('Ingresa el número de venta.');
+      const snap = await db.collection('ventas').where('nro', '==', nro).limit(1).get();
+      if (snap.empty) return alert('Venta no encontrada.');
+      ventaDevolucion = { id: snap.docs[0].id, ...snap.docs[0].data() };
+      document.getElementById('dev-panel').style.display = 'block';
+      document.getElementById('dev-meta').innerHTML = `<strong>Venta ${esc(ventaDevolucion.nro)}</strong> · Cliente: ${esc(ventaDevolucion.cliente?.nombre || '')} (${esc(ventaDevolucion.cliente?.cedula || '')})`;
+      document.getElementById('tbody-dev-items').innerHTML = (ventaDevolucion.items || []).map((it, idx) => `
+        <tr>
+          <td>${esc(it.nombre)}</td>
+          <td>${Number(it.cant || 1)}</td>
+          <td><input id="dev-cant-${idx}" type="number" min="0" max="${Number(it.cant || 1)}" value="0" style="width:66px;padding:4px;"></td>
+          <td>${fmt((it.precioUsd != null ? Number(it.precioUsd) * tasaBcv : Number(it.precioBs || 0)) * Number(it.cant || 1))}</td>
+        </tr>
+      `).join('');
+    }
+
+    function cancelarDevolucion() {
+      ventaDevolucion = null;
+      document.getElementById('dev-panel').style.display = 'none';
+    }
+
+    async function procesarDevolucion() {
+      if (!ventaDevolucion) return;
+      const itemsDev = [];
+      (ventaDevolucion.items || []).forEach((it, idx) => {
+        const cantDev = Math.min(Number(it.cant || 1), Math.max(0, Number(document.getElementById(`dev-cant-${idx}`)?.value || 0)));
+        if (cantDev > 0) {
+          const unitBs = it.precioUsd != null ? Number(it.precioUsd) * tasaBcv : Number(it.precioBs || 0);
+          itemsDev.push({ id: it.id || '', nombre: it.nombre, cant: cantDev, montoBs: unitBs * cantDev });
+        }
+      });
+      if (!itemsDev.length) return alert('Indica al menos 1 unidad a devolver.');
+
+      const totalDevBs = itemsDev.reduce((a, x) => a + x.montoBs, 0);
+      const motivo = document.getElementById('dev-motivo').value.trim() || 'Devolución en caja';
+      const metodo = document.getElementById('dev-metodo').value;
+      const nroDev = await siguienteCorrelativo('correlativo_devoluciones', DEV_LOCAL_KEY, 'D-');
+
+      const devDoc = {
+        nro: nroDev, ventaNro: ventaDevolucion.nro, ventaId: ventaDevolucion.id,
+        fecha: new Date().toISOString(), cajero: 'CAJERA',
+        cliente: ventaDevolucion.cliente || {}, items: itemsDev, totalDevBs, motivo, metodo
+      };
+      await db.collection('devoluciones').add(devDoc);
+
+      for (const it of itemsDev) {
+        if (!it.id) continue;
+        const pRef = db.collection('productos').doc(it.id);
+        await db.runTransaction(async tx => {
+          const pDoc = await tx.get(pRef);
+          if (pDoc.exists) tx.update(pRef, { stock: Number(pDoc.data().stock || 0) + it.cant });
+        });
+      }
+
+      const htmlDev = `
+        <div style="text-align:left;color:#000;">
+          <img src="logo.png" alt="Moto Repuestos Jesus DD" class="ticket-logo" onerror="this.style.display='none'">
+          <div class="ticket-center"><div class="ticket-bold">COMPROBANTE DE DEVOLUCIÓN</div><div>${esc(nroDev)} · Ref: ${esc(ventaDevolucion.nro)}</div></div>
+          <div class="ticket-line"></div>
+          <div>CLIENTE: ${esc(ventaDevolucion.cliente?.nombre || '')}</div>
+          <div>MOTIVO: ${esc(motivo)}</div>
+          <div class="ticket-line"></div>
+          ${itemsDev.map(i => `<div class="ticket-row"><span>${i.cant}x ${esc(i.nombre)}</span><span>${fmt(i.montoBs)}</span></div>`).join('')}
+          <div class="ticket-line"></div>
+          <div class="ticket-total"><span>REINTEGRO</span><span>${fmt(totalDevBs)}</span></div>
+          <div class="ticket-row"><span>MÉTODO</span><span>${esc(metodo)}</span></div>
+        </div>
+      `;
+      document.getElementById('ticket-body').innerHTML = htmlDev;
+      imprimirTicket80mm(htmlDev);
+      cancelarDevolucion();
+      document.getElementById('dev-nro-venta').value = '';
+      alert(`Devolución ${nroDev} registrada y stock repuesto.`);
     }
   </script>
 </body>
