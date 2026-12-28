@@ -3,49 +3,122 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin · Supervisión y Reportes</title>
+  <title>Admin Total · Moto Repuestos Jesús DD</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-title">
-      <strong>Admin · Moto Repuestos Jesús DD</strong>
-      <span>RIF: J-50448098-3 · Tel: 0424-2480971 · Supervisión y Reportes</span>
+      <strong>Admin Total · Moto Repuestos Jesús DD</strong>
+      <span>Control Total · Tipos de Venta · Devoluciones · Clientes · Preguntas · Excel</span>
     </div>
     <div class="topbar-actions">
-      <div class="tasa-pill">Tasa BCV activa: <strong id="tasa-admin">50.00</strong></div>
-      <button type="button" class="btn btn-ok" onclick="exportarCsv()">Exportar CSV</button>
-      <a href="manual.html" class="btn-manual-link">Manual</a>
+      <div class="tasa-pill">
+        <label for="admin-tasa">Tasa BCV</label>
+        <input id="admin-tasa" type="number" step="0.01" value="50.00">
+        <button type="button" class="btn btn-manual-link" onclick="guardarTasaAdmin()">Guardar</button>
+      </div>
+      <input id="fecha-cierre" type="date" style="padding:7px 10px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff;">
+      <button type="button" class="btn btn-ok" onclick="exportarCierreExcel()">Cierre Excel</button>
+      <a href="cajera.html" class="btn-manual-link">Cajera</a>
       <button type="button" class="btn btn-ghost" onclick="cerrarSesionPerfil('admin')">Salir</button>
     </div>
   </header>
 
   <main class="container-full">
     <section class="card">
-      <div class="kpis">
-        <div class="kpi"><small>Ventas Registradas</small><strong id="kpi-cant">0</strong></div>
-        <div class="kpi"><small>Total Cobrado (Bs.)</small><strong id="kpi-total">Bs. 0,00</strong></div>
-        <div class="kpi"><small>Pedidos Pendientes</small><strong id="kpi-pendientes">0</strong></div>
-      </div>
+      <h3 style="margin:0 0 10px;">Resumen del Día — Tipos de Venta, Devoluciones y Caja</h3>
+      <div class="kpis" id="kpis-tipos-venta"></div>
+      <div class="kpis" id="kpis-cierre"></div>
+    </section>
 
-      <div class="pos-filtros">
-        <input id="f-texto" type="search" placeholder="Buscar por Nro, cliente o cédula..." oninput="programarVentas()">
-        <select id="f-metodo" onchange="renderVentas()">
-          <option value="">Todos los métodos</option>
+    <section class="card">
+      <h3 style="margin:0 0 10px;">Buzón de Preguntas del Staff (Directo a Admin)</h3>
+      <table>
+        <thead><tr><th>Fecha</th><th>Autor</th><th>Pregunta</th><th>Respuesta Admin</th><th>Acciones</th></tr></thead>
+        <tbody id="tbody-preguntas"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h3 style="margin:0;">Inventario (Edición Total)</h3>
+        <form onsubmit="guardarProductoAdmin(event)" style="display:flex; gap:6px; flex-wrap:wrap;">
+          <input type="hidden" id="ap-id">
+          <input id="ap-nombre" class="campo" style="margin:0;width:180px;" type="text" placeholder="Nombre" required>
+          <input id="ap-codigo" class="campo" style="margin:0;width:120px;" type="text" placeholder="Código" required>
+          <input id="ap-cat" class="campo" style="margin:0;width:110px;" type="text" placeholder="Categoría" required>
+          <input id="ap-stock" class="campo" style="margin:0;width:78px;" type="number" min="0" placeholder="Stock" required>
+          <input id="ap-usd" class="campo" style="margin:0;width:95px;" type="number" step="0.01" placeholder="USD" required>
+          <button type="submit" class="btn btn-ok">Guardar</button>
+          <button type="button" class="btn btn-ghost" onclick="limpiarFormProdAdmin()">Limpiar</button>
+        </form>
+      </div>
+      <table>
+        <thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Stock</th><th>USD</th><th>Acciones</th></tr></thead>
+        <tbody id="tbody-inv"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+        <h3 style="margin:0;">Base de Datos de Clientes</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input id="buscar-cliente" type="search" placeholder="Buscar cédula, nombre o teléfono..." oninput="renderClientes()" style="padding:8px 10px; border:1px solid var(--line); border-radius:8px; min-width:240px;">
+          <button type="button" class="btn btn-ok" onclick="abrirModalClienteAdmin()">+ Nuevo Cliente</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Cédula / RIF</th><th>Nombre</th><th>Teléfono</th><th>Compras</th><th>Total Bs.</th><th>Acciones</th></tr></thead>
+        <tbody id="tbody-clientes"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+        <h3 style="margin:0;">Reporte de Ventas (Edición / Eliminación)</h3>
+        <select id="filtro-tipo-venta" onchange="renderVentas()" style="padding:8px 10px; border:1px solid var(--line); border-radius:8px;">
+          <option value="">Todos los tipos de venta</option>
+          <option value="Cashea">Cashea</option>
+          <option value="Mixto">Mixto</option>
           <option value="Pago Móvil">Pago Móvil</option>
           <option value="Efectivo Bs.">Efectivo Bs.</option>
           <option value="Punto de Venta">Punto de Venta</option>
           <option value="Transferencia Bs.">Transferencia Bs.</option>
+          <option value="Efectivo Divisa (USD)">Efectivo Divisa (USD)</option>
+          <option value="Zelle (USD)">Zelle (USD)</option>
+          <option value="Binance / USDT">Binance / USDT</option>
         </select>
       </div>
-
       <table>
-        <thead><tr><th>Nro</th><th>Fecha</th><th>Cliente</th><th>Método</th><th>Total Bs.</th></tr></thead>
+        <thead><tr><th>Nro</th><th>Hora</th><th>Cliente</th><th>Tipo Venta</th><th>Detalle Pagos</th><th>Total Bs.</th><th>Vuelto Bs.</th><th>Acciones</th></tr></thead>
         <tbody id="tbody-ventas"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h3 style="margin:0 0 10px;">Registro de Devoluciones</h3>
+      <table>
+        <thead><tr><th>Nro Dev.</th><th>Venta Ref.</th><th>Cliente</th><th>Motivo</th><th>Método</th><th>Monto Bs.</th><th>Acciones</th></tr></thead>
+        <tbody id="tbody-devoluciones"></tbody>
       </table>
     </section>
   </main>
 
+  <div id="modal-cliente-admin" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 style="margin:0 0 8px;">Cliente (Cédula, Teléfono y Nombre)</h3>
+      <input id="ac-cedula" class="campo" type="text" placeholder="Cédula / RIF" required>
+      <input id="ac-telefono" class="campo" type="tel" placeholder="Teléfono" required>
+      <input id="ac-nombre" class="campo" type="text" placeholder="Nombre completo" required>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-ok" style="flex:1;" onclick="guardarClienteAdmin()">Guardar</button>
+        <button type="button" class="btn btn-ghost" onclick="cerrarModalClienteAdmin()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="auth.js"></script>
@@ -64,64 +137,268 @@
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const db = firebase.firestore();
 
-    let ventas = [];
-    let tVentas = null;
+    let ventas = [], devoluciones = [], clientes = [], productos = [], preguntas = [];
+    let editandoCedula = null;
+
     const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     const fmt = n => 'Bs. ' + Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+    const hoyIso = new Date().toISOString().slice(0, 10);
+    document.getElementById('fecha-cierre').value = hoyIso;
+    document.getElementById('fecha-cierre').addEventListener('change', () => { renderResumen(); renderVentas(); renderDevoluciones(); });
+
+    function fechaLocalYmd(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function ventasDelDia() { const f = document.getElementById('fecha-cierre').value || hoyIso; return ventas.filter(v => fechaLocalYmd(v.fecha) === f); }
+    function devDelDia() { const f = document.getElementById('fecha-cierre').value || hoyIso; return devoluciones.filter(d => fechaLocalYmd(d.fecha) === f); }
+
+    function tipoDeVenta(v) {
+      if (v.tipoVenta) return v.tipoVenta;
+      const pagos = v.pagos || [];
+      if (pagos.some(p => /cashea/i.test(p.metodo || ''))) return 'Cashea';
+      if (pagos.length > 1) return 'Mixto';
+      return pagos[0]?.metodo || 'General';
+    }
+
     db.collection('config').doc('tasa_bcv').onSnapshot(doc => {
-      if (doc.exists) document.getElementById('tasa-admin').textContent = Number(doc.data().valor || 50).toFixed(2);
+      if (doc.exists && Number(doc.data().valor) > 0) document.getElementById('admin-tasa').value = Number(doc.data().valor).toFixed(2);
     });
-    db.collection('pedidos_caja').where('estado', '==', 'pendiente').onSnapshot(snap => {
-      document.getElementById('kpi-pendientes').textContent = snap.size;
-    });
-    db.collection('ventas').orderBy('fecha', 'desc').limit(300).onSnapshot(snap => {
-      ventas = snap.docs.map(d => {
-        const x = d.data();
-        return { id: d.id, ...x, _busqueda: `${x.nro || ''} ${x.cliente?.nombre || ''} ${x.cliente?.cedula || ''}`.toLowerCase() };
+
+    async function guardarTasaAdmin() {
+      const val = Number(document.getElementById('admin-tasa').value || 0);
+      if (val <= 0) return alert('Tasa inválida.');
+      await db.collection('config').doc('tasa_bcv').set({ valor: val, actualizadoEn: new Date().toISOString() }, { merge: true });
+      alert('Tasa BCV actualizada.');
+    }
+
+    db.collection('ventas').orderBy('fecha', 'desc').onSnapshot(snap => { ventas = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderResumen(); renderClientes(); renderVentas(); });
+    db.collection('devoluciones').orderBy('fecha', 'desc').onSnapshot(snap => { devoluciones = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderResumen(); renderDevoluciones(); });
+    db.collection('clientes').onSnapshot(snap => { clientes = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderClientes(); });
+    db.collection('productos').onSnapshot(snap => { productos = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderInventario(); });
+    db.collection('preguntas_admin').orderBy('fecha', 'desc').onSnapshot(snap => { preguntas = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderPreguntas(); });
+
+    function renderResumen() {
+      const dia = ventasDelDia(), devs = devDelDia();
+      const porTipo = new Map(), porMetodo = new Map();
+      let totalBruto = 0, totalVueltos = 0;
+      dia.forEach(v => {
+        const tipo = tipoDeVenta(v), tot = Number(v.totalBs || 0), vuelto = Number(v.vueltoBs || 0);
+        totalBruto += tot; totalVueltos += vuelto;
+        porTipo.set(tipo, (porTipo.get(tipo) || 0) + tot);
+        (v.pagos || []).forEach(p => porMetodo.set(p.metodo || 'Otro', (porMetodo.get(p.metodo || 'Otro') || 0) + Number(p.montoBs || 0)));
       });
-      renderVentas();
-    });
+      const totalDev = devs.reduce((a, d) => a + Number(d.totalDevBs || 0), 0);
+      document.getElementById('kpis-tipos-venta').innerHTML = Array.from(porTipo.entries()).map(([k, val]) => `<div class="kpi"><small>Tipo: ${esc(k)}</small><strong>${fmt(val)}</strong></div>`).join('') || '<div class="kpi"><small>Tipos de venta</small><strong>Bs. 0,00</strong></div>';
+      document.getElementById('kpis-cierre').innerHTML = `
+        <div class="kpi"><small>Ventas (${dia.length})</small><strong>${fmt(totalBruto)}</strong></div>
+        <div class="kpi"><small>Devoluciones (${devs.length})</small><strong>${fmt(totalDev)}</strong></div>
+        <div class="kpi"><small>Vueltos</small><strong>${fmt(totalVueltos)}</strong></div>
+        <div class="kpi"><small>Neto (Ventas - Dev.)</small><strong>${fmt(Math.max(0, totalBruto - totalDev))}</strong></div>
+        ${Array.from(porMetodo.entries()).map(([k, val]) => `<div class="kpi"><small>Método: ${esc(k)}</small><strong>${fmt(val)}</strong></div>`).join('')}
+      `;
+    }
 
-    function programarVentas() { clearTimeout(tVentas); tVentas = setTimeout(renderVentas, 120); }
+    function renderPreguntas() {
+      document.getElementById('tbody-preguntas').innerHTML = preguntas.map(p => `
+        <tr>
+          <td>${esc(new Date(p.fecha || Date.now()).toLocaleString('es-VE'))}</td>
+          <td>${esc(p.autor || 'Staff')}</td>
+          <td><strong>${esc(p.pregunta || '')}</strong></td>
+          <td><input id="resp-${p.id}" type="text" value="${esc(p.respuesta || '')}" style="width:100%;padding:5px;border:1px solid var(--line);border-radius:6px;"></td>
+          <td style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-ok" onclick="responderPregunta('${p.id}')">Responder</button>
+            <button type="button" class="btn btn-danger" onclick="eliminarDoc('preguntas_admin','${p.id}')">✕</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" style="color:var(--muted);">Sin preguntas pendientes.</td></tr>';
+    }
 
-    function filtrarVentas() {
-      const q = (document.getElementById('f-texto').value || '').toLowerCase().trim();
-      const m = document.getElementById('f-metodo').value;
-      return ventas.filter(v => (!m || (v.pagos?.[0]?.metodo || '') === m) && (!q || v._busqueda.includes(q)));
+    async function responderPregunta(id) {
+      const respuesta = document.getElementById(`resp-${id}`).value.trim();
+      await db.collection('preguntas_admin').doc(id).update({ respuesta, estado: 'respondida' });
+    }
+
+    function limpiarFormProdAdmin() {
+      document.getElementById('ap-id').value = '';
+      ['ap-nombre','ap-codigo','ap-cat','ap-stock','ap-usd'].forEach(id => document.getElementById(id).value = '');
+    }
+
+    function editarProdAdmin(id) {
+      const p = productos.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('ap-id').value = p.id;
+      document.getElementById('ap-nombre').value = p.nombre || '';
+      document.getElementById('ap-codigo').value = p.codigo || '';
+      document.getElementById('ap-cat').value = p.categoria || 'Universal';
+      document.getElementById('ap-stock').value = Number(p.stock || 0);
+      document.getElementById('ap-usd').value = Number(p.precioUsd ?? p.precio ?? 0);
+    }
+
+    async function guardarProductoAdmin(e) {
+      e.preventDefault();
+      const id = document.getElementById('ap-id').value;
+      const data = {
+        nombre: document.getElementById('ap-nombre').value.trim(),
+        codigo: document.getElementById('ap-codigo').value.trim().toUpperCase(),
+        categoria: document.getElementById('ap-cat').value.trim() || 'Universal',
+        stock: Number(document.getElementById('ap-stock').value || 0),
+        precioUsd: Number(document.getElementById('ap-usd').value || 0)
+      };
+      if (id) await db.collection('productos').doc(id).update(data);
+      else await db.collection('productos').add(data);
+      limpiarFormProdAdmin();
+    }
+
+    function renderInventario() {
+      document.getElementById('tbody-inv').innerHTML = productos.slice(0, 120).map(p => `
+        <tr>
+          <td>${esc(p.codigo || '')}</td>
+          <td><strong>${esc(p.nombre || '')}</strong></td>
+          <td>${esc(p.categoria || 'Universal')}</td>
+          <td>${Number(p.stock || 0)}</td>
+          <td>$ ${Number(p.precioUsd ?? p.precio ?? 0).toFixed(2)}</td>
+          <td style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-ghost" onclick="editarProdAdmin('${p.id}')">Editar</button>
+            <button type="button" class="btn btn-danger" onclick="eliminarDoc('productos','${p.id}')">Eliminar</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderClientes() {
+      const q = norm(document.getElementById('buscar-cliente').value);
+      const stats = new Map();
+      ventas.forEach(v => {
+        const ced = String(v.cliente?.cedula || '').toUpperCase();
+        if (!ced || ced === 'CONTADO') return;
+        const cur = stats.get(ced) || { count: 0, totalBs: 0 };
+        cur.count += 1; cur.totalBs += Number(v.totalBs || 0); stats.set(ced, cur);
+      });
+      const filtrados = clientes.filter(c => !q || norm(`${c.cedula || ''} ${c.nombre || ''} ${c.telefono || ''}`).includes(q));
+      document.getElementById('tbody-clientes').innerHTML = filtrados.map(c => {
+        const ced = String(c.cedula || c.id || '').toUpperCase();
+        const st = stats.get(ced) || { count: 0, totalBs: 0 };
+        return `<tr><td><strong>${esc(ced)}</strong></td><td>${esc(c.nombre || '')}</td><td>${esc(c.telefono || '—')}</td><td>${st.count}</td><td><strong>${fmt(st.totalBs)}</strong></td><td style="display:flex;gap:6px;"><button type="button" class="btn btn-ghost" onclick="editarClienteAdmin('${esc(ced)}')">Editar</button><button type="button" class="btn btn-danger" onclick="eliminarDoc('clientes','${esc(ced)}')">✕</button></td></tr>`;
+      }).join('') || '<tr><td colspan="6" style="color:var(--muted);">Sin clientes registrados.</td></tr>';
+    }
+
+    function abrirModalClienteAdmin(c = null) {
+      editandoCedula = c ? String(c.cedula || c.id || '').toUpperCase() : null;
+      document.getElementById('ac-cedula').value = editandoCedula || '';
+      document.getElementById('ac-cedula').readOnly = Boolean(editandoCedula);
+      document.getElementById('ac-telefono').value = c?.telefono || '';
+      document.getElementById('ac-nombre').value = c?.nombre || '';
+      document.getElementById('modal-cliente-admin').classList.add('show');
+    }
+    function editarClienteAdmin(ced) { abrirModalClienteAdmin(clientes.find(x => String(x.cedula || x.id || '').toUpperCase() === ced) || { cedula: ced }); }
+    function cerrarModalClienteAdmin() { document.getElementById('modal-cliente-admin').classList.remove('show'); editandoCedula = null; }
+    async function guardarClienteAdmin() {
+      const cedula = document.getElementById('ac-cedula').value.trim().toUpperCase();
+      const telefono = document.getElementById('ac-telefono').value.trim();
+      const nombre = document.getElementById('ac-nombre').value.trim().toUpperCase();
+      if (!cedula || !telefono || !nombre) return alert('Cédula, teléfono y nombre son obligatorios.');
+      await db.collection('clientes').doc(cedula).set({ cedula, telefono, nombre, actualizadoEn: new Date().toISOString() }, { merge: true });
+      cerrarModalClienteAdmin();
     }
 
     function renderVentas() {
-      const lista = filtrarVentas();
-      const total = lista.reduce((a, v) => a + Number(v.totalBs || 0), 0);
-      document.getElementById('kpi-cant').textContent = lista.length;
-      document.getElementById('kpi-total').textContent = fmt(total);
-
-      const frag = document.createDocumentFragment();
-      lista.slice(0, 150).forEach(v => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td><strong>${esc(v.nro || v.id)}</strong></td>
-          <td>${esc(new Date(v.fecha || Date.now()).toLocaleString('es-VE'))}</td>
-          <td>${esc(v.cliente?.nombre || 'CONTADO')} (${esc(v.cliente?.cedula || '')})</td>
-          <td><span class="badge">${esc(v.pagos?.[0]?.metodo || '—')}</span></td>
-          <td><strong>${fmt(v.totalBs)}</strong></td>
+      const tipoFiltro = document.getElementById('filtro-tipo-venta').value;
+      const dia = ventasDelDia().filter(v => !tipoFiltro || tipoDeVenta(v) === tipoFiltro);
+      document.getElementById('tbody-ventas').innerHTML = dia.map(v => {
+        const hora = v.fecha ? new Date(v.fecha).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }) : '';
+        const pagos = (v.pagos || []).map(p => `${p.metodo}: ${fmt(p.montoBs)}${p.ref ? ` (${p.ref})` : ''}`).join(' | ');
+        return `
+          <tr>
+            <td><strong>${esc(v.nro || v.id)}</strong></td><td>${esc(hora)}</td>
+            <td>${esc(v.cliente?.nombre || 'CONSUMIDOR FINAL')}<br><small style="color:var(--muted);">${esc(v.cliente?.cedula || '')}</small></td>
+            <td><span class="badge">${esc(tipoDeVenta(v))}</span></td>
+            <td>${esc(pagos)}</td>
+            <td><strong>${fmt(v.totalBs)}</strong></td><td>${fmt(v.vueltoBs || 0)}</td>
+            <td style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-ghost" onclick="editarTipoVenta('${v.id}')">Tipo</button>
+              <button type="button" class="btn btn-danger" onclick="eliminarDoc('ventas','${v.id}')">✕</button>
+            </td>
+          </tr>
         `;
-        frag.appendChild(tr);
-      });
-      document.getElementById('tbody-ventas').replaceChildren(frag);
+      }).join('') || '<tr><td colspan="8" style="color:var(--muted);">No hay ventas en la fecha seleccionada.</td></tr>';
     }
 
-    function exportarCsv() {
-      const lista = filtrarVentas();
-      const filas = [['Nro', 'Fecha', 'Cedula', 'Cliente', 'Metodo', 'TotalBs']];
-      lista.forEach(v => filas.push([v.nro || '', v.fecha || '', v.cliente?.cedula || '', v.cliente?.nombre || '', v.pagos?.[0]?.metodo || '', v.totalBs || 0]));
-      const csv = filas.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `reporte_ventas_moto_dd_${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
+    async function editarTipoVenta(id) {
+      const v = ventas.find(x => x.id === id);
+      const nuevo = prompt('Nuevo tipo de venta (Cashea, Mixto, Pago Móvil, Efectivo Bs., Efectivo Divisa (USD), etc.):', tipoDeVenta(v || {}));
+      if (!nuevo) return;
+      await db.collection('ventas').doc(id).update({ tipoVenta: nuevo.trim() });
+    }
+
+    function renderDevoluciones() {
+      document.getElementById('tbody-devoluciones').innerHTML = devDelDia().map(d => `
+        <tr>
+          <td><strong>${esc(d.nro || d.id)}</strong></td>
+          <td>${esc(d.ventaNro || '')}</td>
+          <td>${esc(d.cliente?.nombre || '')}</td>
+          <td>${esc(d.motivo || '')}</td>
+          <td>${esc(d.metodo || '')}</td>
+          <td><strong>${fmt(d.totalDevBs)}</strong></td>
+          <td><button type="button" class="btn btn-danger" onclick="eliminarDoc('devoluciones','${d.id}')">✕</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" style="color:var(--muted);">Sin devoluciones en la fecha seleccionada.</td></tr>';
+    }
+
+    async function eliminarDoc(col, id) {
+      if (!confirm('¿Eliminar este registro?')) return;
+      await db.collection(col).doc(id).delete();
+    }
+
+    function exportarCierreExcel() {
+      const fecha = document.getElementById('fecha-cierre').value || hoyIso;
+      const dia = ventasDelDia(), devs = devDelDia();
+      const metodosMap = new Map();
+      let totalVentasBs = 0, totalVueltosBs = 0;
+      const rowsDetalle = [];
+
+      dia.forEach(v => {
+        const tot = Number(v.totalBs || 0), vuelto = Number(v.vueltoBs || 0);
+        totalVentasBs += tot; totalVueltosBs += vuelto;
+        const pagos = Array.isArray(v.pagos) && v.pagos.length ? v.pagos : [{ metodo: 'General', montoBs: tot, ref: '' }];
+        pagos.forEach(p => {
+          const m = p.metodo || 'General';
+          metodosMap.set(m, (metodosMap.get(m) || 0) + Number(p.montoBs || 0));
+          rowsDetalle.push({
+            Fecha: fecha, Nro_Venta: v.nro || v.id, Cliente: v.cliente?.nombre || '', Cedula: v.cliente?.cedula || '',
+            Telefono: v.cliente?.telefono || '', Tipo_Venta: tipoDeVenta(v), Metodo_Pago: m,
+            Monto_Pago_Bs: Number(p.montoBs || 0), Referencia: p.ref || '', Total_Venta_Bs: tot, Vuelto_Bs: vuelto
+          });
+        });
+      });
+
+      const totalDevBs = devs.reduce((a, d) => a + Number(d.totalDevBs || 0), 0);
+      const rowsResumen = [
+        { Concepto: 'MOTO REPUESTOS JESUS DD - CIERRE DE CAJA', Valor: fecha },
+        { Concepto: 'Ventas del día', Valor: dia.length },
+        { Concepto: 'Total Ventas (Bs.)', Valor: totalVentasBs },
+        { Concepto: 'Total Devoluciones (Bs.)', Valor: totalDevBs },
+        { Concepto: 'Total Vueltos (Bs.)', Valor: totalVueltosBs },
+        { Concepto: 'Neto (Ventas - Devoluciones)', Valor: Math.max(0, totalVentasBs - totalDevBs) },
+        { Concepto: '', Valor: '' },
+        ...Array.from(metodosMap.entries()).map(([k, val]) => ({ Concepto: `Método: ${k}`, Valor: val }))
+      ];
+
+      if (window.XLSX) {
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rowsResumen), 'Cierre_Caja');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rowsDetalle), 'Detalle_Ventas');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(devs.map(d => ({
+          Nro_Dev: d.nro, Venta_Ref: d.ventaNro, Cliente: d.cliente?.nombre || '', Motivo: d.motivo || '', Metodo: d.metodo || '', Total_Bs: Number(d.totalDevBs || 0)
+        }))), 'Devoluciones');
+        XLSX.writeFile(wb, `Cierre_Caja_MRJDD_${fecha}.xlsx`);
+      } else {
+        alert('No cargó SheetJS para Excel; revisa tu conexión.');
+      }
     }
   </script>
 </body>
