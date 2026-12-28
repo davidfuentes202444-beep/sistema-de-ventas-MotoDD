@@ -17,25 +17,38 @@
 
   <main class="container-full" style="max-width:860px;">
     <div class="pos-filtros">
-      <input id="buscar-faq" type="search" placeholder="Busca tu duda (tasa, cedula, cobrar, eliminar, universal)..." oninput="filtrarFaq()">
+      <input id="buscar-faq" type="search" placeholder="Busca tu duda (tasa, cedula, cobrar, devolucion)..." oninput="filtrarFaq()">
     </div>
     <div id="faq-lista"></div>
 
     <section class="card">
-      <h3 style="margin:0 0 8px;">Preguntas cuando no estés</h3>
+      <h3 style="margin:0 0 8px;">Preguntas directas al Panel de Admin</h3>
+      <input id="autor-pregunta" class="campo" type="text" placeholder="Tu nombre o perfil (ej. Cajera / Vendedor)">
       <textarea id="pregunta-staff" class="campo" style="min-height:76px;" placeholder="Escribe tu pregunta..."></textarea>
-      <button type="button" class="btn btn-manual-link" onclick="registrarDuda()">Preguntar y guardar</button>
+      <button type="button" class="btn btn-manual-link" onclick="registrarDuda()">Enviar a Admin</button>
       <div id="dudas-guardadas"></div>
     </section>
   </main>
 
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script>
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAX1cITerUE-NMopEtxIG5jWxL5eFlM_lg",
+      authDomain: "base-de-datos-motodd-ventas.firebaseapp.com",
+      projectId: "base-de-datos-motodd-ventas",
+      storageBucket: "base-de-datos-motodd-ventas.firebasestorage.app",
+      messagingSenderId: "339407010189",
+      appId: "1:339407010189:web:cf46bc787d4794ea6da5c4",
+      measurementId: "G-CR1Q48ELYZ"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    const db = firebase.firestore();
+
     const FAQS = [
-      { q: '¿Quién cambia la tasa BCV?', a: 'Solo Cajera puede actualizar la tasa BCV; Vendedor y Admin la ven en solo lectura.' },
-      { q: '¿Cómo funciona la cédula?', a: 'Escribe la cédula/RIF y presiona Enter. Si no existe, se abre la ventana para registrarla.' },
-      { q: '¿Qué hace Vendedor?', a: 'Agrega/repone productos con precio base en divisa y envía pedidos a Caja; no cobra.' },
-      { q: '¿Qué hace Cajera?', a: 'Recibe pedidos, agrega/elimina productos, cobra en Bs. y emite el comprobante sin palabra FACTURA.' },
-      { q: '¿Qué hace Admin?', a: 'Supervisa ventas, filtra por método y exporta reportes CSV.' }
+      { q: '¿Quién cambia la tasa BCV?', a: 'Cajera y Admin pueden actualizar la tasa BCV.' },
+      { q: '¿Cómo funciona la devolución?', a: 'En Cajera busca el Nro de venta, coloca las cantidades a devolver y confirma; el stock se repone solo.' },
+      { q: '¿A dónde llegan las preguntas?', a: 'Llegan directamente al panel de Admin para responderlas.' }
     ];
 
     function filtrarFaq() {
@@ -44,32 +57,28 @@
       document.getElementById('faq-lista').innerHTML = lista.map(x => `<div class="card" style="margin-bottom:8px;"><strong>${x.q}</strong><p style="margin:6px 0 0; color:var(--muted);">${x.a}</p></div>`).join('');
     }
 
-    function responderAuto(txt) {
-      const s = txt.toLowerCase();
-      if (s.includes('tasa')) return 'Solo Cajera puede cambiar la tasa BCV.';
-      if (s.includes('cedula') || s.includes('cédula')) return 'Busca cédula + Enter; si no existe, regístrala en el modal.';
-      if (s.includes('eliminar')) return 'Cajera puede agregar y eliminar productos del inventario.';
-      return 'Guardada para revisión. Urgencias: 0424-2480971.';
-    }
+    db.collection('preguntas_admin').orderBy('fecha', 'desc').limit(30).onSnapshot(snap => {
+      const arr = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      document.getElementById('dudas-guardadas').innerHTML = arr.map(d => `
+        <div class="pedido-card" style="margin-top:8px;">
+          <strong>${d.autor || 'Staff'}:</strong> ${d.pregunta}
+          ${d.respuesta ? `<br><span style="color:var(--ok);"><strong>Admin:</strong> ${d.respuesta}</span>` : '<br><small style="color:var(--muted);">Pendiente por Admin</small>'}
+        </div>
+      `).join('');
+    });
 
-    function pintarDudas() {
-      const arr = JSON.parse(localStorage.getItem('moto_dd_dudas') || '[]');
-      document.getElementById('dudas-guardadas').innerHTML = arr.map(d => `<div class="pedido-card" style="margin-top:8px;"><strong>P:</strong> ${d.p}<br><strong>R:</strong> ${d.r}</div>`).join('');
-    }
-
-    function registrarDuda() {
-      const el = document.getElementById('pregunta-staff');
-      const p = el.value.trim();
-      if (!p) return;
-      const arr = JSON.parse(localStorage.getItem('moto_dd_dudas') || '[]');
-      arr.unshift({ p, r: responderAuto(p) });
-      localStorage.setItem('moto_dd_dudas', JSON.stringify(arr));
-      el.value = '';
-      pintarDudas();
+    async function registrarDuda() {
+      const autor = (document.getElementById('autor-pregunta').value || 'Staff').trim();
+      const pregunta = document.getElementById('pregunta-staff').value.trim();
+      if (!pregunta) return;
+      await db.collection('preguntas_admin').add({
+        autor, pregunta, respuesta: '', estado: 'pendiente', fecha: new Date().toISOString()
+      });
+      document.getElementById('pregunta-staff').value = '';
+      alert('Pregunta enviada directamente al panel de Admin.');
     }
 
     filtrarFaq();
-    pintarDudas();
   </script>
 </body>
 </html>
