@@ -68,15 +68,20 @@
     </section>
 
     <aside class="card">
-      <h3 style="margin:0 0 8px;">Sistema de Cobro (Bs. / Divisa)</h3>
-      <input id="c-cedula" class="campo" type="text" placeholder="Cédula/RIF + Enter" onkeydown="onEnterCedula(event)">
+      <h3 style="margin:0 0 8px;">Sistema de Cobro (Bs. / Divisa / Mixto)</h3>
+      <div style="display:grid; grid-template-columns:1fr auto; gap:6px;">
+        <input id="c-cedula" class="campo" style="margin:0 0 8px;" type="text" placeholder="Cédula/RIF + Enter" onkeydown="onEnterCedula(event)">
+        <button type="button" class="btn btn-ghost" style="height:36px;" onclick="abrirModalClienteConDatos(document.getElementById('c-cedula').value, clienteCobro.telefono || '', document.getElementById('c-cliente').value === 'CONSUMIDOR FINAL' ? '' : document.getElementById('c-cliente').value)">Cliente</button>
+      </div>
       <input id="c-cliente" class="campo" type="text" value="CONSUMIDOR FINAL" placeholder="Cliente">
+
       <select id="c-metodo" class="campo" onchange="actualizarEtiquetaMonto()">
         <optgroup label="Bolívares (Bs.)">
           <option value="Pago Móvil" data-moneda="BS">Pago Móvil (Bs.)</option>
           <option value="Efectivo Bs." data-moneda="BS">Efectivo Bs.</option>
           <option value="Punto de Venta" data-moneda="BS">Punto de Venta (Bs.)</option>
           <option value="Transferencia Bs." data-moneda="BS">Transferencia Bs.</option>
+          <option value="Cashea (Inicial)" data-moneda="BS">Cashea (Inicial Bs.)</option>
         </optgroup>
         <optgroup label="Divisa (USD)">
           <option value="Efectivo Divisa (USD)" data-moneda="USD">Efectivo Divisa (USD)</option>
@@ -84,7 +89,29 @@
           <option value="Binance / USDT" data-moneda="USD">Binance / USDT (USD)</option>
         </optgroup>
       </select>
+
       <input id="c-monto-recibido" class="campo" type="number" step="0.01" placeholder="Monto recibido en Bs. (opcional)" oninput="calcVuelto()">
+
+      <div style="border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:10px; background:#f8fafc;">
+        <strong style="font-size:13px; display:block; margin-bottom:6px;">Pagos Mixtos / Cashea (opcional)</strong>
+        <div style="display:grid; grid-template-columns:1.2fr 1fr auto; gap:6px; margin-bottom:6px;">
+          <select id="p-metodo" class="campo" style="margin:0;">
+            <option value="Cashea (Inicial)" data-moneda="BS">Cashea (Inicial Bs.)</option>
+            <option value="Pago Móvil" data-moneda="BS">Pago Móvil (Bs.)</option>
+            <option value="Efectivo Bs." data-moneda="BS">Efectivo Bs.</option>
+            <option value="Punto de Venta" data-moneda="BS">Punto de Venta (Bs.)</option>
+            <option value="Transferencia Bs." data-moneda="BS">Transferencia Bs.</option>
+            <option value="Efectivo Divisa (USD)" data-moneda="USD">Efectivo Divisa (USD)</option>
+            <option value="Zelle (USD)" data-moneda="USD">Zelle (USD)</option>
+            <option value="Binance / USDT" data-moneda="USD">Binance / USDT (USD)</option>
+          </select>
+          <input id="p-monto" class="campo" style="margin:0;" type="number" step="0.01" placeholder="Monto">
+          <button type="button" class="btn btn-manual-link" onclick="agregarPagoLista()">+ Pago</button>
+        </div>
+        <input id="p-ref" class="campo" style="margin:0 0 6px;" type="text" placeholder="Ref. / Nota (ej. Cashea 3 cuotas, ref 1234)">
+        <div id="lista-pagos-cobro" style="font-size:12px;"></div>
+      </div>
+
       <div id="c-eq-ref" style="font-size:12px; color:var(--muted); margin-bottom:4px;">Ref. total: $ 0,00</div>
       <div id="c-vuelto" style="font-size:13px; font-weight:700; margin-bottom:8px;">Vuelto: Bs. 0,00</div>
 
@@ -104,9 +131,9 @@
   <div id="modal-cliente" class="modal-backdrop">
     <div class="modal-box">
       <h3 style="margin:0 0 8px;">Registrar Cliente</h3>
-      <input id="m-cedula" class="campo" type="text" readonly>
+      <input id="m-cedula" class="campo" type="text" placeholder="Cédula / RIF" required>
+      <input id="m-telefono" class="campo" type="tel" placeholder="Teléfono (ej. 0424-0000000)" required>
       <input id="m-nombre" class="campo" type="text" placeholder="Nombre completo" required>
-      <input id="m-telefono" class="campo" type="text" placeholder="Teléfono">
       <div style="display:flex; gap:8px;">
         <button type="button" class="btn btn-ok" style="flex:1;" onclick="guardarClienteModal()">Guardar</button>
         <button type="button" class="btn btn-ghost" onclick="cerrarModal()">Cancelar</button>
@@ -139,6 +166,7 @@
     let clientesCache = new Map();
     let pedidoActivoId = null;
     let itemsCobro = [];
+    let pagosCobro = [];
     let clienteCobro = { cedula: 'CONTADO', nombre: 'CONSUMIDOR FINAL', telefono: '' };
     let tFiltro = null;
 
@@ -312,6 +340,52 @@
       return totalUsdCobro() * tasaBcv;
     }
 
+    function agregarPagoLista() {
+      const sel = document.getElementById('p-metodo');
+      const metodo = sel.value;
+      const moneda = sel.options[sel.selectedIndex]?.dataset?.moneda || 'BS';
+      const montoRaw = Number(document.getElementById('p-monto').value || 0);
+      const ref = document.getElementById('p-ref').value.trim();
+      if (montoRaw <= 0) return alert('Ingresa un monto mayor a 0.');
+
+      const montoBs = moneda === 'USD' ? montoRaw * tasaBcv : montoRaw;
+      const montoUsd = moneda === 'USD' ? montoRaw : (tasaBcv > 0 ? montoRaw / tasaBcv : 0);
+
+      pagosCobro.push({ metodo, moneda, montoInput: montoRaw, montoBs, montoUsd, ref });
+      document.getElementById('p-monto').value = '';
+      document.getElementById('p-ref').value = '';
+      renderPagosCobro();
+    }
+
+    function renderPagosCobro() {
+      const el = document.getElementById('lista-pagos-cobro');
+      const totBs = totalCobro();
+      const abonadoBs = pagosCobro.reduce((a, p) => a + Number(p.montoBs || 0), 0);
+      const vueltoBs = Math.max(0, abonadoBs - totBs);
+      const faltanteBs = Math.max(0, totBs - abonadoBs);
+
+      if (!pagosCobro.length) {
+        el.innerHTML = '<span style="color:var(--muted);">Sin pagos mixtos: se usará el método principal.</span>';
+      } else {
+        el.innerHTML = pagosCobro.map((p, idx) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:4px 0; border-bottom:1px dashed #cbd5e1;">
+            <span><strong>${esc(p.metodo)}</strong>: ${fmt(p.montoBs)} ${p.ref ? `(${esc(p.ref)})` : ''}</span>
+            <button type="button" class="btn btn-danger" style="padding:2px 6px; font-size:11px;" onclick="pagosCobro.splice(${idx},1); renderPagosCobro();">✕</button>
+          </div>
+        `).join('');
+      }
+
+      const vEl = document.getElementById('c-vuelto');
+      if (pagosCobro.length) {
+        vEl.style.color = faltanteBs > 0 ? 'var(--danger)' : 'var(--ok)';
+        vEl.textContent = faltanteBs > 0
+          ? `Abonado: ${fmt(abonadoBs)} · Falta: ${fmt(faltanteBs)}`
+          : `Abonado: ${fmt(abonadoBs)} · Vuelto: ${fmt(vueltoBs)}`;
+      } else {
+        calcVuelto();
+      }
+    }
+
     function renderCobro() {
       const frag = document.createDocumentFragment();
       itemsCobro.forEach(i => {
@@ -325,10 +399,11 @@
       const totUsd = totalUsdCobro();
       document.getElementById('total-cobro').textContent = `TOTAL: ${fmt(totBs)}`;
       document.getElementById('c-eq-ref').textContent = `Ref. total: ${fmtUsd(totUsd)} (Tasa ${tasaBcv.toFixed(2)})`;
-      calcVuelto();
+      renderPagosCobro();
     }
 
     function calcVuelto() {
+      if (pagosCobro.length) return;
       const rec = Number(document.getElementById('c-monto-recibido').value || 0);
       const totBs = totalCobro();
       const totUsd = totalUsdCobro();
@@ -359,6 +434,13 @@
       }
     }
 
+    function abrirModalClienteConDatos(cedula = '', telefono = '', nombre = '') {
+      document.getElementById('m-cedula').value = String(cedula || '').toUpperCase();
+      document.getElementById('m-telefono').value = telefono || '';
+      document.getElementById('m-nombre').value = nombre || '';
+      document.getElementById('modal-cliente').classList.add('show');
+    }
+
     async function onEnterCedula(e) {
       if (e.key !== 'Enter') return;
       e.preventDefault();
@@ -377,10 +459,7 @@
         clientesCache.set(cedula, clienteCobro);
         document.getElementById('c-cliente').value = clienteCobro.nombre;
       } else {
-        document.getElementById('m-cedula').value = cedula;
-        document.getElementById('m-nombre').value = '';
-        document.getElementById('m-telefono').value = '';
-        document.getElementById('modal-cliente').classList.add('show');
+        abrirModalClienteConDatos(cedula, '', '');
       }
     }
 
@@ -388,12 +467,13 @@
 
     async function guardarClienteModal() {
       const cedula = document.getElementById('m-cedula').value.trim().toUpperCase();
-      const nombre = document.getElementById('m-nombre').value.trim().toUpperCase();
       const telefono = document.getElementById('m-telefono').value.trim();
-      if (!nombre) return alert('Ingresa nombre.');
-      clienteCobro = { cedula, nombre, telefono };
+      const nombre = document.getElementById('m-nombre').value.trim().toUpperCase();
+      if (!cedula || !telefono || !nombre) return alert('Completa cédula, teléfono y nombre.');
+      clienteCobro = { cedula, telefono, nombre, actualizadoEn: new Date().toISOString() };
       clientesCache.set(cedula, clienteCobro);
       await db.collection('clientes').doc(cedula).set(clienteCobro, { merge: true });
+      document.getElementById('c-cedula').value = cedula;
       document.getElementById('c-cliente').value = nombre;
       cerrarModal();
     }
@@ -418,8 +498,7 @@
         localStorage.setItem(CORRELATIVO_LOCAL_KEY, String(nuevo));
         return 'N-' + String(nuevo).padStart(6, '0');
       } catch (_) {
-        const fallback = siguienteNumeroLocal();
-        return 'N-' + String(fallback).padStart(6, '0');
+        return 'N-' + String(siguienteNumeroLocal()).padStart(6, '0');
       }
     }
 
@@ -447,26 +526,11 @@
 <style>
   @page { size: 80mm auto; margin: 0; }
   html, body {
-    margin: 0;
-    padding: 0;
-    width: 80mm;
-    background: #fff;
-    color: #000;
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.22;
+    margin: 0; padding: 0; width: 80mm; background: #fff; color: #000;
+    font-family: 'Courier New', Courier, monospace; font-size: 12px; font-weight: 700; line-height: 1.22;
   }
   .wrap { width: 76mm; margin: 0; padding: 1mm 2mm 0 2mm; }
-  .ticket-logo {
-    display: block;
-    width: auto;
-    max-width: 36mm;
-    max-height: 22mm;
-    height: auto;
-    margin: 0 auto 4px;
-    object-fit: contain;
-  }
+  .ticket-logo { display: block; width: auto; max-width: 36mm; max-height: 22mm; height: auto; margin: 0 auto 4px; object-fit: contain; }
   .ticket-center { text-align: center; }
   .ticket-bold { font-weight: 900; }
   .ticket-line { border-top: 1px dashed #000; margin: 5px 0; }
@@ -507,11 +571,33 @@
       }));
       const totalBs = itemsSnap.reduce((a, i) => a + i.precioBs * i.cant, 0);
       const totalUsd = itemsSnap.reduce((a, i) => a + i.precioUsd * i.cant, 0);
-      const metodo = document.getElementById('c-metodo').value;
-      const moneda = monedaMetodoActual();
-      const recibidoRaw = Number(document.getElementById('c-monto-recibido').value || 0);
-      const recibidoBs = recibidoRaw > 0 ? (moneda === 'USD' ? recibidoRaw * tasaBcv : recibidoRaw) : totalBs;
-      const vueltoBs = recibidoRaw > 0 ? Math.max(0, recibidoBs - totalBs) : 0;
+
+      const cedulaFinal = document.getElementById('c-cedula').value.trim().toUpperCase() || 'CONTADO';
+      const nombreFinal = document.getElementById('c-cliente').value.trim().toUpperCase() || 'CONSUMIDOR FINAL';
+
+      let pagosFinales;
+      if (pagosCobro.length) {
+        pagosFinales = pagosCobro.map(p => ({ ...p }));
+      } else {
+        const metodo = document.getElementById('c-metodo').value;
+        const moneda = monedaMetodoActual();
+        const recibidoRaw = Number(document.getElementById('c-monto-recibido').value || 0);
+        const recibidoBs = recibidoRaw > 0 ? (moneda === 'USD' ? recibidoRaw * tasaBcv : recibidoRaw) : totalBs;
+        pagosFinales = [{
+          metodo,
+          moneda,
+          montoInput: moneda === 'USD' ? totalUsd : totalBs,
+          montoBs: totalBs,
+          montoUsd: totalUsd,
+          recibidoBs,
+          ref: ''
+        }];
+      }
+
+      const abonadoTotalBs = pagosFinales.reduce((a, p) => a + Number(p.montoBs || 0), 0);
+      const vueltoBs = Math.max(0, abonadoTotalBs - totalBs);
+      const tieneCashea = pagosFinales.some(p => /cashea/i.test(p.metodo));
+      const tipoVenta = tieneCashea ? 'Cashea' : (pagosFinales.length > 1 ? 'Mixto' : pagosFinales[0].metodo);
 
       const nroCorrelativo = await siguienteNumeroCorrelativo();
 
@@ -519,12 +605,12 @@
         nro: nroCorrelativo,
         fecha: new Date().toISOString(),
         vendedor: 'CAJERA',
-        cliente: {
-          cedula: document.getElementById('c-cedula').value.trim().toUpperCase() || 'CONTADO',
-          nombre: document.getElementById('c-cliente').value.trim().toUpperCase() || 'CONSUMIDOR FINAL'
-        },
+        tipoVenta,
+        cliente: { cedula: cedulaFinal, nombre: nombreFinal, telefono: clienteCobro.telefono || '' },
         items: itemsSnap,
-        pagos: [{ metodo, moneda, montoBs: totalBs, montoUsd: totalUsd, recibidoBs, vueltoBs }],
+        pagos: pagosFinales,
+        abonadoTotalBs,
+        vueltoBs,
         totalBs,
         totalUsd,
         tasaBcv
@@ -555,7 +641,7 @@
           ${venta.items.map(i => `<div class="ticket-row"><span>${i.cant}x ${esc(i.nombre)}</span><span>${fmt(i.precioBs * i.cant)}</span></div>`).join('')}
           <div class="ticket-line"></div>
           <div class="ticket-total"><span>TOTAL</span><span>${fmt(venta.totalBs)}</span></div>
-          ${venta.pagos.map(p => `<div class="ticket-row"><span>${esc(p.metodo)}</span><span>${fmt(p.montoBs)}</span></div>`).join('')}
+          ${venta.pagos.map(p => `<div class="ticket-row"><span>${esc(p.metodo)}${p.ref ? ` (${esc(p.ref)})` : ''}</span><span>${fmt(p.montoBs)}</span></div>`).join('')}
           ${vueltoBs > 0 ? `<div class="ticket-row"><span>VUELTO</span><span>${fmt(vueltoBs)}</span></div>` : ''}
           <div class="ticket-line"></div>
           <div class="ticket-small-note">no da derecho a crédito fiscal</div>
@@ -567,6 +653,7 @@
 
       pedidoActivoId = null;
       itemsCobro = [];
+      pagosCobro = [];
       document.getElementById('c-monto-recibido').value = '';
       renderCobro();
     }
